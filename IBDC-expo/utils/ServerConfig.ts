@@ -1,5 +1,10 @@
 export const SERVER_CONFIG = {
-    //Simple for now, once we confirm it works we can switch to env
-    endpoint: "http://127.0.0.1:3000/upload",
+    endpoint: "https://httpbin.org/post",
+    timeoutMs: 30000,
+};
+
+export const TCP_CONFIG = {
+    host: "10.0.2.2",
+    port: 9000,
     timeoutMs: 30000,
 };
