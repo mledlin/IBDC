@@ -1,4 +1,6 @@
+
 import { ExpoConfig, ConfigContext } from 'expo/config';
+
 /**
  * Use this command to view what config information will be available to end users -> npx expo config --type public
  * You should also avoid importing app.json or app.config.js directly in your JavaScript code, because this will import
@@ -7,12 +9,12 @@ import { ExpoConfig, ConfigContext } from 'expo/config';
  */
 export default ({ config }: ConfigContext): ExpoConfig => ({
     ...config,
-    owner: "paqattacks-team",
+    owner: "darktest123",
     extra: {
         ...config.extra,
         eas: {
             ...config.extra?.eas,
-            projectId: "ef9497ce-9ce8-4d26-9ad6-89a8872ab1cd",
+            projectId: "02ef6659-717b-4e28-9fb8-a9593c8e8a4e",
         },
     },
     name: "IBDC-expo",
@@ -61,18 +63,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
                     backgroundColor: "#000000",
                 },
             },
-
         ],
         "expo-asset",
         [
-            "expo-location", // This has to do with the expo-location library and it's required permissions
+            "expo-location",
             {
                 locationAlwaysAndWhenInUsePermission: "Allow IBDC to use your location.",
                 androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
-                iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY
+                iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
             },
         ],
-        "expo-sqlite", 
+        "expo-sqlite",
         [
             "react-native-ble-plx",
         ],
@@ -80,7 +81,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         "expo-font",
         "expo-image",
         "expo-sharing",
-        "expo-status-bar"
+        "expo-status-bar",
+        [
+            "expo-build-properties",
+            {
+                android: {
+                    enableMinifyInReleaseBuilds: false,
+                },
+            },
+        ],
     ],
 
     experiments: {

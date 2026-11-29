@@ -1,0 +1,557 @@
+{
+  "nested": {
+    "IBDCServer": {
+      "nested": {
+        "Server": {
+          "nested": {
+            "AppToServer": {
+              "oneofs": {
+                "payload": {
+                  "oneof": [
+                    "submitIncidentRequest",
+                    "userAuthRequest"
+                  ]
+                }
+              },
+              "fields": {
+                "submitIncidentRequest": {
+                  "type": "SubmitIncidentRequest",
+                  "id": 1,
+                  "protoName": "submit_incident_request"
+                },
+                "userAuthRequest": {
+                  "type": "UserAuthRequest",
+                  "id": 2,
+                  "protoName": "user_auth_request"
+                }
+              }
+            },
+            "ServerToApp": {
+              "oneofs": {
+                "payload": {
+                  "oneof": [
+                    "submitIncidentResponse",
+                    "userAuthResponse",
+                    "errorResponse"
+                  ]
+                }
+              },
+              "fields": {
+                "submitIncidentResponse": {
+                  "type": "SubmitIncidentResponse",
+                  "id": 1,
+                  "protoName": "submit_incident_response"
+                },
+                "userAuthResponse": {
+                  "type": "UserAuthResponse",
+                  "id": 2,
+                  "protoName": "user_auth_response"
+                },
+                "errorResponse": {
+                  "type": "ServerErrorResponse",
+                  "id": 3,
+                  "protoName": "error_response"
+                }
+              }
+            },
+            "WebToServer": {
+              "oneofs": {
+                "payload": {
+                  "oneof": [
+                    "fetchIncidentsRequest",
+                    "userAuthRequest",
+                    "heatmapDataRequest",
+                    "fetchRepeatOffendersRequest",
+                    "fetchOffenderHistoryRequest"
+                  ]
+                }
+              },
+              "fields": {
+                "fetchIncidentsRequest": {
+                  "type": "FetchIncidentsRequest",
+                  "id": 1,
+                  "protoName": "fetch_incidents_request"
+                },
+                "userAuthRequest": {
+                  "type": "UserAuthRequest",
+                  "id": 2,
+                  "protoName": "user_auth_request"
+                },
+                "heatmapDataRequest": {
+                  "type": "HeatmapDataRequest",
+                  "id": 3,
+                  "protoName": "heatmap_data_request"
+                },
+                "fetchRepeatOffendersRequest": {
+                  "type": "FetchRepeatOffendersRequest",
+                  "id": 4,
+                  "protoName": "fetch_repeat_offenders_request"
+                },
+                "fetchOffenderHistoryRequest": {
+                  "type": "FetchOffenderHistoryRequest",
+                  "id": 5,
+                  "protoName": "fetch_offender_history_request"
+                }
+              }
+            },
+            "ServerToWeb": {
+              "oneofs": {
+                "payload": {
+                  "oneof": [
+                    "fetchIncidentsResponse",
+                    "userAuthResponse",
+                    "heatmapDataResponse",
+                    "errorResponse",
+                    "fetchRepeatOffendersResponse",
+                    "fetchOffenderHistoryResponse"
+                  ]
+                }
+              },
+              "fields": {
+                "fetchIncidentsResponse": {
+                  "type": "FetchIncidentsResponse",
+                  "id": 1,
+                  "protoName": "fetch_incidents_response"
+                },
+                "userAuthResponse": {
+                  "type": "UserAuthResponse",
+                  "id": 2,
+                  "protoName": "user_auth_response"
+                },
+                "heatmapDataResponse": {
+                  "type": "HeatmapDataResponse",
+                  "id": 3,
+                  "protoName": "heatmap_data_response"
+                },
+                "errorResponse": {
+                  "type": "ServerErrorResponse",
+                  "id": 4,
+                  "protoName": "error_response"
+                },
+                "fetchRepeatOffendersResponse": {
+                  "type": "FetchRepeatOffendersResponse",
+                  "id": 5,
+                  "protoName": "fetch_repeat_offenders_response"
+                },
+                "fetchOffenderHistoryResponse": {
+                  "type": "FetchOffenderHistoryResponse",
+                  "id": 6,
+                  "protoName": "fetch_offender_history_response"
+                }
+              }
+            },
+            "SubmitIncidentRequest": {
+              "fields": {
+                "userId": {
+                  "type": "string",
+                  "id": 1,
+                  "protoName": "user_id"
+                },
+                "incident": {
+                  "type": "Incident",
+                  "id": 2
+                },
+                "photos": {
+                  "rule": "repeated",
+                  "type": "IncidentPhoto",
+                  "id": 3
+                },
+                "vehicleInfo": {
+                  "type": "OffenderVehicle",
+                  "id": 4,
+                  "protoName": "vehicle_info"
+                }
+              }
+            },
+            "SubmitIncidentResponse": {
+              "fields": {
+                "success": {
+                  "type": "bool",
+                  "id": 1
+                },
+                "serverIncidentId": {
+                  "type": "uint64",
+                  "id": 2,
+                  "protoName": "server_incident_id"
+                },
+                "message": {
+                  "type": "string",
+                  "id": 3
+                },
+                "timestampMs": {
+                  "type": "uint64",
+                  "id": 4,
+                  "protoName": "timestamp_ms"
+                }
+              }
+            },
+            "Incident": {
+              "fields": {
+                "deviceEventId": {
+                  "type": "uint32",
+                  "id": 1,
+                  "protoName": "device_event_id"
+                },
+                "timestampMs": {
+                  "type": "uint64",
+                  "id": 2,
+                  "protoName": "timestamp_ms"
+                },
+                "location": {
+                  "type": "Location",
+                  "id": 3
+                },
+                "distanceCm": {
+                  "type": "uint32",
+                  "id": 4,
+                  "protoName": "distance_cm"
+                },
+                "timeOffsetMs": {
+                  "type": "uint32",
+                  "id": 5,
+                  "protoName": "time_offset_ms"
+                },
+                "isAnonymized": {
+                  "type": "bool",
+                  "id": 6,
+                  "protoName": "is_anonymized"
+                }
+              }
+            },
+            "IncidentPhoto": {
+              "fields": {
+                "imageIndex": {
+                  "type": "uint32",
+                  "id": 1,
+                  "protoName": "image_index"
+                },
+                "format": {
+                  "type": "string",
+                  "id": 2
+                },
+                "imageData": {
+                  "type": "bytes",
+                  "id": 3,
+                  "protoName": "image_data"
+                },
+                "containsSensitiveData": {
+                  "type": "bool",
+                  "id": 4,
+                  "protoName": "contains_sensitive_data"
+                }
+              }
+            },
+            "OffenderVehicle": {
+              "fields": {
+                "licensePlate": {
+                  "type": "string",
+                  "id": 1,
+                  "protoName": "license_plate"
+                },
+                "stateOrRegion": {
+                  "type": "string",
+                  "id": 2,
+                  "protoName": "state_or_region"
+                },
+                "vehicleMake": {
+                  "type": "string",
+                  "id": 3,
+                  "protoName": "vehicle_make"
+                },
+                "vehicleModel": {
+                  "type": "string",
+                  "id": 4,
+                  "protoName": "vehicle_model"
+                },
+                "vehicleColor": {
+                  "type": "string",
+                  "id": 5,
+                  "protoName": "vehicle_color"
+                }
+              }
+            },
+            "Location": {
+              "fields": {
+                "latitude": {
+                  "type": "double",
+                  "id": 1
+                },
+                "longitude": {
+                  "type": "double",
+                  "id": 2
+                },
+                "accuracyMeters": {
+                  "type": "float",
+                  "id": 3,
+                  "protoName": "accuracy_meters"
+                }
+              }
+            },
+            "FetchIncidentsRequest": {
+              "fields": {
+                "userId": {
+                  "type": "string",
+                  "id": 1,
+                  "protoName": "user_id"
+                },
+                "limit": {
+                  "type": "uint32",
+                  "id": 2
+                },
+                "offset": {
+                  "type": "uint32",
+                  "id": 3
+                },
+                "includeAnonymizedOnly": {
+                  "type": "bool",
+                  "id": 4,
+                  "protoName": "include_anonymized_only"
+                }
+              }
+            },
+            "FetchIncidentsResponse": {
+              "fields": {
+                "incidents": {
+                  "rule": "repeated",
+                  "type": "Incident",
+                  "id": 1
+                },
+                "totalCount": {
+                  "type": "uint32",
+                  "id": 2,
+                  "protoName": "total_count"
+                }
+              }
+            },
+            "HeatmapDataRequest": {
+              "fields": {
+                "minLatitude": {
+                  "type": "double",
+                  "id": 1,
+                  "protoName": "min_latitude"
+                },
+                "maxLatitude": {
+                  "type": "double",
+                  "id": 2,
+                  "protoName": "max_latitude"
+                },
+                "minLongitude": {
+                  "type": "double",
+                  "id": 3,
+                  "protoName": "min_longitude"
+                },
+                "maxLongitude": {
+                  "type": "double",
+                  "id": 4,
+                  "protoName": "max_longitude"
+                },
+                "startTimestampMs": {
+                  "type": "uint64",
+                  "id": 5,
+                  "protoName": "start_timestamp_ms"
+                },
+                "endTimestampMs": {
+                  "type": "uint64",
+                  "id": 6,
+                  "protoName": "end_timestamp_ms"
+                }
+              }
+            },
+            "HeatmapPoint": {
+              "fields": {
+                "latitude": {
+                  "type": "double",
+                  "id": 1
+                },
+                "longitude": {
+                  "type": "double",
+                  "id": 2
+                },
+                "weight": {
+                  "type": "uint32",
+                  "id": 3
+                }
+              }
+            },
+            "HeatmapDataResponse": {
+              "fields": {
+                "points": {
+                  "rule": "repeated",
+                  "type": "HeatmapPoint",
+                  "id": 1
+                }
+              }
+            },
+            "FetchRepeatOffendersRequest": {
+              "fields": {
+                "minIncidentCount": {
+                  "type": "uint32",
+                  "id": 1,
+                  "protoName": "min_incident_count"
+                },
+                "limit": {
+                  "type": "uint32",
+                  "id": 2
+                },
+                "offset": {
+                  "type": "uint32",
+                  "id": 3
+                },
+                "stateOrRegionFilter": {
+                  "type": "string",
+                  "id": 4,
+                  "protoName": "state_or_region_filter"
+                }
+              }
+            },
+            "FetchRepeatOffendersResponse": {
+              "fields": {
+                "offenders": {
+                  "rule": "repeated",
+                  "type": "RepeatOffenderSummary",
+                  "id": 1
+                },
+                "totalCount": {
+                  "type": "uint32",
+                  "id": 2,
+                  "protoName": "total_count"
+                }
+              }
+            },
+            "RepeatOffenderSummary": {
+              "fields": {
+                "licensePlate": {
+                  "type": "string",
+                  "id": 1,
+                  "protoName": "license_plate"
+                },
+                "stateOrRegion": {
+                  "type": "string",
+                  "id": 2,
+                  "protoName": "state_or_region"
+                },
+                "totalIncidents": {
+                  "type": "uint32",
+                  "id": 3,
+                  "protoName": "total_incidents"
+                },
+                "firstSeenTimestampMs": {
+                  "type": "uint64",
+                  "id": 4,
+                  "protoName": "first_seen_timestamp_ms"
+                },
+                "lastSeenTimestampMs": {
+                  "type": "uint64",
+                  "id": 5,
+                  "protoName": "last_seen_timestamp_ms"
+                },
+                "vehicleMake": {
+                  "type": "string",
+                  "id": 6,
+                  "protoName": "vehicle_make"
+                },
+                "vehicleModel": {
+                  "type": "string",
+                  "id": 7,
+                  "protoName": "vehicle_model"
+                },
+                "vehicleColor": {
+                  "type": "string",
+                  "id": 8,
+                  "protoName": "vehicle_color"
+                }
+              }
+            },
+            "FetchOffenderHistoryRequest": {
+              "fields": {
+                "licensePlate": {
+                  "type": "string",
+                  "id": 1,
+                  "protoName": "license_plate"
+                },
+                "stateOrRegion": {
+                  "type": "string",
+                  "id": 2,
+                  "protoName": "state_or_region"
+                },
+                "limit": {
+                  "type": "uint32",
+                  "id": 3
+                },
+                "offset": {
+                  "type": "uint32",
+                  "id": 4
+                }
+              }
+            },
+            "FetchOffenderHistoryResponse": {
+              "fields": {
+                "offenderInfo": {
+                  "type": "RepeatOffenderSummary",
+                  "id": 1,
+                  "protoName": "offender_info"
+                },
+                "incidents": {
+                  "rule": "repeated",
+                  "type": "Incident",
+                  "id": 2
+                }
+              }
+            },
+            "UserAuthRequest": {
+              "fields": {
+                "usernameOrEmail": {
+                  "type": "string",
+                  "id": 1,
+                  "protoName": "username_or_email"
+                },
+                "authTokenOrHash": {
+                  "type": "string",
+                  "id": 2,
+                  "protoName": "auth_token_or_hash"
+                }
+              }
+            },
+            "UserAuthResponse": {
+              "fields": {
+                "authenticated": {
+                  "type": "bool",
+                  "id": 1
+                },
+                "userId": {
+                  "type": "string",
+                  "id": 2,
+                  "protoName": "user_id"
+                },
+                "sessionToken": {
+                  "type": "string",
+                  "id": 3,
+                  "protoName": "session_token"
+                },
+                "isAdmin": {
+                  "type": "bool",
+                  "id": 4,
+                  "protoName": "is_admin"
+                }
+              }
+            },
+            "ServerErrorResponse": {
+              "fields": {
+                "errorCode": {
+                  "type": "uint32",
+                  "id": 1,
+                  "protoName": "error_code"
+                },
+                "errorMessage": {
+                  "type": "string",
+                  "id": 2,
+                  "protoName": "error_message"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
