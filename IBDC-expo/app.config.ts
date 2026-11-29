@@ -7,12 +7,12 @@ import { ExpoConfig, ConfigContext } from 'expo/config';
  */
 export default ({ config }: ConfigContext): ExpoConfig => ({
     ...config,
-    owner: "paqattacks-team",
+    owner: "mledlin",
     extra: {
         ...config.extra,
         eas: {
             ...config.extra?.eas,
-            projectId: "ef9497ce-9ce8-4d26-9ad6-89a8872ab1cd",
+            projectId: "eec80285-5a92-4669-81c6-9859b568f679",
         },
     },
     name: "IBDC-expo",
