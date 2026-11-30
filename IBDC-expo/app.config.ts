@@ -61,18 +61,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
                     backgroundColor: "#000000",
                 },
             },
-
         ],
         "expo-asset",
         [
-            "expo-location", // This has to do with the expo-location library and it's required permissions
+            "expo-location", 
             {
                 locationAlwaysAndWhenInUsePermission: "Allow IBDC to use your location.",
                 androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
-                iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY
+                iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
             },
         ],
-        "expo-sqlite", 
+        "expo-sqlite",
         [
             "react-native-ble-plx",
         ],
@@ -80,7 +79,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         "expo-font",
         "expo-image",
         "expo-sharing",
-        "expo-status-bar"
+        "expo-status-bar",
+        [
+            "expo-build-properties",
+            {
+                android: {
+                    enableMinifyInReleaseBuilds: false,
+                },
+            },
+        ],
     ],
 
     experiments: {
