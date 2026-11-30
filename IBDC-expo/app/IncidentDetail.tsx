@@ -305,51 +305,52 @@ export default function IncidentDetail() {
         },
     ];
 
-    function renderMap() {
-        if (!hasValidCoordinates || Platform.OS === "web") {
-            return (
-                <View
-                    style={[
-                        styles.mapPlaceholder,
-                        { backgroundColor: theme.colors.background },
-                    ]}
-                >
-                    <Ionicons
-                        name="map-outline"
-                        size={30}
-                        color={theme.colors.textSecondary}
-                    />
-                    <Text style={{ color: theme.colors.textSecondary }}>
-                        {!hasValidCoordinates
-                            ? "Location data unavailable"
-                            : "Map preview unavailable on web"}
-                    </Text>
-                </View>
-            );
-        }
+    function renderMap (longitude = -111.9280, latitude = 33.4246) {
+    if ((typeof(longitude) || typeof(latitude)) !== "number") {
+        console.error("Coordinates are not of type number");
+        return null;
+    }
+    if (Math.abs(latitude) > 90) {
+        console.error("Latitude is not in valid range [-90,90]");
+        return null;
+    }
+    if (Math.abs(longitude) > 180) {
+        console.error("Longitude is not in valid range [-180,180]");
+        return null;
+    }
 
-        const pos: CameraPosition = {
-            coordinates: {
-                longitude: incidentLongitude,
-                latitude: incidentLatitude,
-            },
-            zoom: 18,
-        };
         if (Platform.OS === "android") {
+            console.log("Rendering GoogleMap\n");
+            const pos: CameraPosition = {
+                coordinates: {
+                    longitude: longitude,
+                    latitude: latitude,
+                },
+                zoom: 19
+            }
             return (<GoogleMaps.View
                 style={styles.map}
-                cameraPosition={pos}
-            >
+                cameraPosition={pos}>
             </GoogleMaps.View>)
         }
         else if (Platform.OS === "ios") {
+            console.log("Rendering AppleMap\n");
+           const pos: CameraPosition = {
+                coordinates: {
+                    longitude: longitude,
+                    latitude: latitude
+                },
+                zoom: 18
+            }
             return (<AppleMaps.View
                 style={styles.map}
-                cameraPosition={pos}
-            >
+                cameraPosition={pos}>
             </AppleMaps.View>)
         }
-        return null;
+        else {
+            console.log("Map only rendered on iOS or android.");
+            return null;
+        }
     }
 
     return (
@@ -392,6 +393,12 @@ export default function IncidentDetail() {
                         />
                     </TouchableOpacity>
                 </View>
+
+                <Text style={[styles.title, { color: theme.colors.text }]}>
+                    Location
+                </Text>
+
+                {renderMap()}
 
                 <View
                     style={[
