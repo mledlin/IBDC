@@ -33,7 +33,6 @@ import {
     TouchableOpacity,
     Alert, ScrollView,
 } from "react-native";
-import {DefaultServerUploadAdapter} from "@/utils/ServerUploadAdapter";
 import {uploadSession} from "@/utils/DataUpload";
 import {useTheme} from "@/context/ThemeContext";
 import {useDevice} from "@/context/DeviceContext"
