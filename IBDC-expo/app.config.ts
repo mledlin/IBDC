@@ -67,8 +67,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
             "expo-location", 
             {
                 locationAlwaysAndWhenInUsePermission: "Allow IBDC to use your location.",
-                androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
-                iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
+                //androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
+                //iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
             },
         ],
         "expo-sqlite",
