@@ -29,7 +29,7 @@ const communicationService: IBDCCommunicationService = new IBDCCommunicationServ
 const imageStorage = new ExpoImageStorage();
 const imageLoader = new SimulatedIBDCImageLoader();
 const DAOAccess = new DAOAdapter();
-new SessionManager(DAOAccess)
+//new SessionManager(DAOAccess)
 
 const imageIngestService: ImageIngestService = new ImageIngestService(communicationService, imageStorage, DAOAccess);
 
