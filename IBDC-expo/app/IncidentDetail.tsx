@@ -332,7 +332,9 @@ export default function IncidentDetail() {
                 <Text style={[styles.title, { color: theme.colors.text }]}>
                     Location
                 </Text>
+
                 {renderMap()}
+
                 <View
                     style={[
                         styles.photoContainer,
@@ -1029,7 +1031,7 @@ const styles = StyleSheet.create({
         fontWeight: "800",
     },
     map: {
-        height: "20%",
-        width: "100%",
+        height: 200,
+        width: '100%',
     }
 });
