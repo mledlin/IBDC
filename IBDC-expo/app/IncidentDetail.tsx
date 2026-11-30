@@ -39,8 +39,6 @@ import {
 } from "@/domain/Incident";
 
 import { AppleMaps, GoogleMaps, CameraPosition } from 'expo-maps';
-import {types} from "protobufjs";
-import long = types.long;
 
 
 /**
