@@ -4,12 +4,8 @@ import {concatUint8Arrays} from "@/utils/base64";
 import { SessionManager } from "@/hooks/SessionManager";
 import {ImageStorage} from "@/services/ExpoImageStorage";
 import {DAOAccessor} from "./DAOAdapter";
-import { ActiveSessionPersistence, type LocationSource } from "../hooks/ActiveSession";
+import { ActiveSessionPersistence, type LocationSource } from "@/hooks/ActiveSession";
 import type { Coordinates } from "./GPSOffset";
-
-
-
-
 
 /** Tracks chunks collected for an image that has not yet been assembled. */
 interface PendingImage {

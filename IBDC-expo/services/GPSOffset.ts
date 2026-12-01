@@ -19,7 +19,7 @@ export function nearestCoordinates(samples: readonly GPSFix[], target: number): 
     while (low < high) {
         const middle = Math.floor((low + high) / 2);
 
-        if (samples[middle].timestamp < target) {
+        if (samples[middle].timestamp <= target) {
             low = middle + 1;
         } else {
             high = middle;
