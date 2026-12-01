@@ -18,6 +18,7 @@ import {
     Switch,
     KeyboardAvoidingView,
     Platform,
+    Alert,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useTheme } from "@/context/ThemeContext";
@@ -38,7 +39,7 @@ import {
     type SeverityOfPass,
 } from "@/domain/Incident";
 
-import { AppleMaps, GoogleMaps, CameraPosition } from 'expo-maps';
+import {AppleMaps, GoogleMaps, CameraPosition, Coordinates} from 'expo-maps';
 
 
 /**
@@ -77,6 +78,7 @@ export default function IncidentDetail() {
     const [vehicleModel, setVehicleModel] = useState("");
     const [vehicleColor, setVehicleColor] = useState("");
     const [vehicleYear, setVehicleYear] = useState("");
+    const [coordinates, setCoordinates] = useState({longitude: -111.9280, latitude: 33.4246});
 
     // Initialize the license plate from params until database data loads.
     const [licensePlateInput, setLicensePlateInput] = useState(
@@ -264,52 +266,80 @@ export default function IncidentDetail() {
         },
     ];
 
-    function renderMap (longitude = -111.9280, latitude = 33.4246) {
-    if ((typeof(longitude) || typeof(latitude)) !== "number") {
-        console.error("Coordinates are not of type number");
-        return null;
-    }
-    if (Math.abs(latitude) > 90) {
-        console.error("Latitude is not in valid range [-90,90]");
-        return null;
-    }
-    if (Math.abs(longitude) > 180) {
-        console.error("Longitude is not in valid range [-180,180]");
-        return null;
+    function changeIncidentLocation (coords: Coordinates) {
+        if ((coords.latitude !== undefined && coords.longitude !== undefined)) {
+            const lat = coords.latitude;
+            const long = coords.longitude;
+            Alert.alert(
+                "Are you sure you want to change the incident location?",
+                "This should be used if you believe the incident occurred somewhere else nearby.",
+                [
+                    {
+                        text: "Cancel",
+                        style: "cancel",
+                    },
+                    {
+                        text: "Confirm",
+                        style: "default",
+                        onPress: () => {
+                            setCoordinates({latitude:lat, longitude: long});
+                        }
+                    }
+                ])
+        }
+
     }
 
-        if (Platform.OS === "android") {
-            console.log("Rendering GoogleMap\n");
-            const pos: CameraPosition = {
-                coordinates: {
-                    longitude: longitude,
-                    latitude: latitude,
-                },
-                zoom: 19
-            }
-            return (<GoogleMaps.View
-                style={styles.map}
-                cameraPosition={pos}>
-            </GoogleMaps.View>)
-        }
-        else if (Platform.OS === "ios") {
-            console.log("Rendering AppleMap\n");
-           const pos: CameraPosition = {
-                coordinates: {
-                    longitude: longitude,
-                    latitude: latitude
-                },
-                zoom: 18
-            }
-            return (<AppleMaps.View
-                style={styles.map}
-                cameraPosition={pos}>
-            </AppleMaps.View>)
-        }
-        else {
-            console.log("Map only rendered on iOS or android.");
+    function renderMap (longitude = -111.9280, latitude = 33.4246) {
+        if ((typeof(longitude) || typeof(latitude)) !== "number") {
+            console.error("Coordinates are not of type number");
             return null;
         }
+        if (Math.abs(latitude) > 90) {
+            console.error("Latitude is not in valid range [-90,90]");
+            return null;
+        }
+        if (Math.abs(longitude) > 180) {
+            console.error("Longitude is not in valid range [-180,180]");
+            return null;
+        }
+
+            if (Platform.OS === "android") {
+                console.log("Rendering GoogleMap\n");
+                const pos: CameraPosition = {
+                    coordinates: {
+                        latitude: latitude,
+                        longitude: longitude,
+                    },
+                    zoom: 19
+                }
+                return (<GoogleMaps.View
+                    style={styles.map}
+                    cameraPosition={pos}
+                onMapClick={(event) => changeIncidentLocation(event.coordinates)}
+                markers={[{coordinates: coordinates, title: "Incident Location"}]}>
+                </GoogleMaps.View>)
+            }
+            else if (Platform.OS === "ios") {
+                console.log("Rendering AppleMap\n");
+               const pos: CameraPosition = {
+                    coordinates: {
+                        longitude: longitude,
+                        latitude: latitude
+                    },
+                    zoom: 18
+                }
+                return (<AppleMaps.View
+                    style={styles.map}
+                    cameraPosition={pos}
+                    onMapClick={(event) => changeIncidentLocation(event.coordinates)}
+                    markers={[{coordinates: coordinates, title: "Incident Location"}]}>
+                </AppleMaps.View>)
+            }
+            else {
+                console.log("Map only rendered on iOS or android.");
+                return null;
+            }
     }
 
     return (
