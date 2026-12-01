@@ -5,7 +5,7 @@
  */
 
 import React, {useState} from "react";
-import {Text, View, StyleSheet, Pressable, ScrollView} from "react-native";
+import {Alert, Text, View, StyleSheet, Pressable, ScrollView} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import BluetoothDeviceModal from "@/components/ui/BluetoothDeviceModal";
@@ -64,6 +64,8 @@ export default function PairDevice() {
             setModalVisible(true);
         } catch (error) {
             console.error("Error scanning for devices:", error);
+            const message = error instanceof Error ? error.message : String(error);
+            Alert.alert("BLE scan failed", message);
         } finally {
             setIsScanning(false);
         }

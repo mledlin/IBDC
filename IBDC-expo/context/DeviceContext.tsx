@@ -12,7 +12,6 @@ import {
     IBDCCommunicationService,
     PendingEventList
 } from "@/services/IBDCCommunicationService";
-import {MockBleAdapter} from "@/ble/MockBleAdapter";
 import {SimulatedIBDC} from "@/ble/SimulatedIBDC";
 import {ImageIngestService} from "@/services/ImageIngestService";
 
@@ -112,7 +111,8 @@ const DeviceContext = createContext<DeviceContextType | undefined>(undefined);
  */
 export function DeviceProvider({ children, dependencies }: DeviceProviderProps) {
 
-  let bleAdapter: BleAdapter = dependencies.bleAdapter;
+  const mockBleAdapter = dependencies.bleAdapter;
+  const bleAdapterRef = useRef<BleAdapter>(mockBleAdapter);
   const communicationService = dependencies.communicationService;
   const simulatedDevice = dependencies.simulatedDevice;
   const imageIngestService = dependencies.imageIngestService;
@@ -120,6 +120,7 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
 
     const [device, setDevice] = useState<DeviceInfo | null>(null);
     const [devices, setDevices] = useState<BleDeviceInfo[]>([]);
+    const [isConnected, setIsConnected] = useState(() => mockBleAdapter.isConnected());
     const [deviceMode, setMode] = useState<DeviceMode>('mock');
     const modeRef = useRef<DeviceMode>('mock');
     const [desiredImagesPerEvent, setDesiredImagesPerEvent,] = useState(DEFAULT_IMAGES_PER_EVENT);
@@ -131,6 +132,7 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
   function subscribeToAdapterDisconnect(adapter: BleAdapter): void {
     disconnectListenerRef.current?.();
     disconnectListenerRef.current = adapter.onDisconnected((deviceId) => {
+      setIsConnected(false);
       setDevice((currentDevice) => {
         if (!currentDevice || currentDevice.id !== deviceId) {
           return currentDevice;
@@ -141,7 +143,7 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
   }
 
   useEffect(() => {
-    subscribeToAdapterDisconnect(bleAdapter);
+    subscribeToAdapterDisconnect(bleAdapterRef.current);
     return () => disconnectListenerRef.current?.();
   }, []);
 
@@ -176,14 +178,21 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
             return;
         }
         if (modeRef.current === 'mock') simulatedDevice.stop();
-        await bleAdapter.disconnect();
+        await bleAdapterRef.current.disconnect();
         //load the native BLE module only when the real device is selected.
-        const nextAdapter: BleAdapter = mode === 'mock'
-            ? new MockBleAdapter()
-            : new (require('@/ble/RealBleAdapter').RealBleAdapter)();
-        bleAdapter = nextAdapter;
+        let nextAdapter: BleAdapter;
+        try {
+            nextAdapter = mode === 'mock'
+                ? mockBleAdapter
+                : new (require('@/ble/RealBleAdapter').RealBleAdapter)();
+        } catch (error) {
+            const detail = error instanceof Error ? error.message : String(error);
+            throw new Error(`Unable to initialize the ${mode} BLE adapter: ${detail}`);
+        }
+        bleAdapterRef.current = nextAdapter;
       subscribeToAdapterDisconnect(nextAdapter);
         communicationService.setAdapter(nextAdapter);
+        setIsConnected(nextAdapter.isConnected());
         modeRef.current = mode;
         setMode(mode);
         setDevice(null);
@@ -206,7 +215,7 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
         //if there is already an active BLE connection, update the device immediately
         // if disconnected, the app will reconcile this setting the next time DeviceStatus arrives.
 
-        if (bleAdapter.isConnected()) {
+        if (bleAdapterRef.current.isConnected()) {
             console.log(`DeviceContext: sending images=per=event setting ${count}`);
 
             await communicationService.writeSettings({
@@ -309,8 +318,12 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
    * @returns A promise that resolves when the scan completes.
      */
     async function scan(): Promise<void> {
-        const foundDevices = await bleAdapter.scan();
-        setDevices(foundDevices);
+        const adapter = bleAdapterRef.current;
+        setDevices([]);
+        const foundDevices = await adapter.scan();
+        if (bleAdapterRef.current === adapter) {
+            setDevices(foundDevices);
+        }
     }
 
     /**
@@ -324,14 +337,17 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
         if (!selectedDevice) {
             throw new Error(`Device with ID ${deviceId} not found in scanned devices.`);
         }
-        await bleAdapter.connect(deviceId);
+        await bleAdapterRef.current.connect(deviceId);
+        setIsConnected(true);
     try {
       await imageIngestService.createConnectionSession(new Date());
     } catch (error) {
       try {
-        await bleAdapter.disconnect();
+        await bleAdapterRef.current.disconnect();
       } catch (disconnectError) {
         console.error("DeviceContext: failed to disconnect after session creation failed:", disconnectError);
+      } finally {
+        setIsConnected(bleAdapterRef.current.isConnected());
       }
       throw error;
     }
@@ -373,7 +389,8 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
    */
   async function disconnect(): Promise<void> {
         if (modeRef.current === 'mock') simulatedDevice.stop();
-        await bleAdapter.disconnect();
+        await bleAdapterRef.current.disconnect();
+        setIsConnected(bleAdapterRef.current.isConnected());
     }
 
   /**
@@ -396,7 +413,7 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
                                         deviceMode,
                                         setDeviceMode: changeMode,
                                         devices,
-                                        isConnected: bleAdapter.isConnected(),
+                                        isConnected,
                                         scan,
                                         connect,
                                         disconnect,
