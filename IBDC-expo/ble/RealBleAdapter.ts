@@ -183,10 +183,11 @@ export class RealBleAdapter implements BleAdapter {
             //stop scanning before trying to connect.
             this.stopScan();
             console.log("Attempting to connect to IBDC device:", deviceId);
-            const device = await this.manager.connectToDevice(deviceId);
+            const device = await this.manager.connectToDevice(deviceId, {requestMTU: 517});
             console.log("BLE connection established.");
             //Both Android and iOS need service discovery after establishing the physical BLE connection. 
             const discoveredDevice = await device.discoverAllServicesAndCharacteristics();
+            console.log(`IBDC negotiated MTU: ${discoveredDevice.mtu}`);
             this.connectedDevice = discoveredDevice;
             console.log("IBDC services and characteristics discovered.")
             //listen for unexpected disconnections.

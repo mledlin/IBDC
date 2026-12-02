@@ -17,6 +17,13 @@ interface PendingImage {
     imageFormat?: string;
     /** Received image chunks keyed by their zero-based sequence number. */
     chunks: Map<number, Uint8Array>;
+    /** Timer for detecting an inactive image transfer. */
+    inactivityTimeout: ReturnType<typeof setTimeout> | null;
+    /** Most recent resume request sent for this image. */
+    lastResumeRequest?: {
+        chunkSequence: number;
+        requestedAt: number;
+    };
 }
 
 /** Tracks metadata and downloaded image paths for an event in progress. */
@@ -29,6 +36,8 @@ interface PendingEvent {
     images: Map<number, PendingImage>;
     /** Paths of completed image files, keyed by image index. */
     imagePaths: Map<number,string>;
+    /** Whether database persistence and acknowledgement are in progress. */
+    finalizing?: boolean;
 }
 
 
@@ -46,6 +55,9 @@ function extensionForFormat(imageFormat: string | undefined): string {
             return "jpg";
     }
 }
+
+const IMAGE_INACTIVITY_TIMEOUT_MS = 5000;
+const RESUME_REQUEST_THROTTLE_MS = 3000;
 
 /**
  * Receives device events and image chunks, persists complete incident images,
@@ -85,11 +97,41 @@ export class ImageIngestService {
 
     /** Starts tracking an event notification and requests its image transfer. */
     private handleEventNotification = (event: EventNotification) => {
-        // Protects against receiving the same EventNotification more than once while the event is already being downloaded
-        if (this.pendingEvents.has(event.eventId)){
-            console.warn(`ImageIngestService: event ${event.eventId} is already being processed, ignoring duplicate EventNotification.`);
+        const existingEvent = this.pendingEvents.get(event.eventId);
+        if (existingEvent) {
+            if (existingEvent.finalizing) {
+                console.log(`ImageIngestService: event ${event.eventId} is already finalizing.`);
+                return;
+            }
+
+            let imageIndex = 0;
+            while (imageIndex < existingEvent.imageCount && existingEvent.imagePaths.has(imageIndex)) {
+                imageIndex++;
+            }
+
+            if (imageIndex === existingEvent.imageCount) {
+                void this.finalizeIncidentOnce(event.eventId, existingEvent).catch((error) => {
+                    console.error(`ImageIngestService: failed to finalize event ${event.eventId}:`, error);
+                });
+                return;
+            }
+
+            const pendingImage = existingEvent.images.get(imageIndex);
+            const chunkSequence = pendingImage
+                ? this.findFirstMissingChunk(pendingImage) ?? 0
+                : 0;
+            console.log(
+                `ImageIngestService: resuming event ${event.eventId} from image ${imageIndex} chunk ${chunkSequence}.`
+            );
+            this.communicationService.requestImageTransfer(event.eventId, imageIndex, chunkSequence).catch((error) => {
+                console.error(
+                    `ImageIngestService: failed to resume event ${event.eventId} from image ${imageIndex} chunk ${chunkSequence}:`,
+                    error,
+                );
+            });
             return;
         }
+
         const receivedAt = Date.now();
         const detectedAt = new Date(receivedAt - event.timeOffsetMs).toISOString();
         console.log(
@@ -111,18 +153,29 @@ export class ImageIngestService {
     /** Records image metadata for an event currently being ingested. */
     private handleImageInfo = (info: ImageInfo) => {
         const pendingEvent = this.pendingEvents.get(info.eventId);
-        console.log("ImageIngestService: ImageInfo", info.eventId,info.imageIndex, "chunks:", info.totalChunks);
         if(!pendingEvent) {
             console.warn(`ImageIngestService: ImageInfo for unknown event ${info.eventId}:`);
             return;
         }
+        if (pendingEvent.imagePaths.has(info.imageIndex)) {
+            return;
+        }
+        console.log("ImageIngestService: ImageInfo", info.eventId,info.imageIndex, "chunks:", info.totalChunks);
 
-      const existing = pendingEvent.images.get(info.imageIndex);
-        pendingEvent.images.set(info.imageIndex, {
-            totalChunks: info.totalChunks,
-            imageFormat: info.imageFormat,
-            chunks: existing?.chunks ?? new Map(),
-        });
+        let pendingImage = pendingEvent.images.get(info.imageIndex);
+        if (!pendingImage) {
+            pendingImage = {
+                totalChunks: info.totalChunks,
+                imageFormat: info.imageFormat,
+                chunks: new Map(),
+                inactivityTimeout: null,
+            };
+            pendingEvent.images.set(info.imageIndex, pendingImage);
+        } else {
+            pendingImage.totalChunks = info.totalChunks;
+            pendingImage.imageFormat = info.imageFormat;
+        }
+        this.resetImageInactivityTimeout(info.eventId, info.imageIndex, pendingEvent, pendingImage);
     };
 
     /** Stores an incoming image chunk and assembles the image once complete. */
@@ -132,6 +185,9 @@ export class ImageIngestService {
             console.warn(`ImageIngestService: ImageChunk for unknown event ${chunk.eventId}, ignoring.`);
             return;
         }
+        if (pendingEvent.imagePaths.has(chunk.imageIndex)) {
+            return;
+        }
         // ---
         console.log("Handling chunk " + chunk.chunkSequence + " out of " +
         chunk.totalChunks + " with image Id " + chunk.imageIndex);
@@ -139,11 +195,16 @@ export class ImageIngestService {
         let pendingImage = pendingEvent.images.get(chunk.imageIndex);
         if (!pendingImage) {
             // Chunk arrived before ImageInfo - start tracking from the chunk's own totalChunks.
-            pendingImage = { totalChunks: chunk.totalChunks, chunks: new Map() };
+            pendingImage = {
+                totalChunks: chunk.totalChunks,
+                chunks: new Map(),
+                inactivityTimeout: null,
+            };
             pendingEvent.images.set(chunk.imageIndex, pendingImage);
         }
  
         pendingImage.chunks.set(chunk.chunkSequence, chunk.payload);
+        this.resetImageInactivityTimeout(chunk.eventId, chunk.imageIndex, pendingEvent, pendingImage);
  
         if (chunk.isLastChunk || pendingImage.chunks.size >= pendingImage.totalChunks) {
             console.log("ImageIngestService: Complete image")
@@ -168,17 +229,24 @@ export class ImageIngestService {
         pendingImage: PendingImage
     ): Promise<void> {
         const orderedChunks: Uint8Array[] = [];
+        const missingChunk = this.findFirstMissingChunk(pendingImage);
+        if (missingChunk !== null) {
+            console.warn(
+                `ImageIngestService: missing chunk ${missingChunk}/${pendingImage.totalChunks} for event ${eventId} image ${imageIndex}, requesting retransmit.`
+            );
+            await this.requestImageResume(eventId, imageIndex, missingChunk, pendingImage);
+            return;
+        }
+
         for (let i = 0; i < pendingImage.totalChunks; i++) {
             const chunkBytes = pendingImage.chunks.get(i);
             if (!chunkBytes) {
-                console.warn(
-                    `ImageIngestService: missing chunk ${i}/${pendingImage.totalChunks} for event ${eventId} image ${imageIndex}, waiting for retransmit.`
-                );
                 return;
             }
             orderedChunks.push(chunkBytes);
         }
  
+        this.clearImageInactivityTimeout(pendingImage);
         const assembled = concatUint8Arrays(orderedChunks);
         const extension = extensionForFormat(pendingImage.imageFormat);
 
@@ -189,7 +257,115 @@ export class ImageIngestService {
         pendingEvent.images.delete(imageIndex);
  
         if (pendingEvent.imagePaths.size === pendingEvent.imageCount) {
+            await this.finalizeIncidentOnce(eventId, pendingEvent);
+        } else {
+            console.log(
+                `ImageIngestService: event ${eventId} received ${pendingEvent.imagePaths.size}/${pendingEvent.imageCount} images.`
+            );
+        }
+    }
+
+    /** Finds the first chunk sequence not yet received for an image. */
+    private findFirstMissingChunk(pendingImage: PendingImage): number | null {
+        for (let chunkSequence = 0; chunkSequence < pendingImage.totalChunks; chunkSequence++) {
+            if (!pendingImage.chunks.has(chunkSequence)) {
+                return chunkSequence;
+            }
+        }
+        return null;
+    }
+
+    /** Sends a throttled request to resume an image at its first missing chunk. */
+    private async requestImageResume(
+        eventId: number,
+        imageIndex: number,
+        chunkSequence: number,
+        pendingImage: PendingImage,
+    ): Promise<void> {
+        const now = Date.now();
+        const lastRequest = pendingImage.lastResumeRequest;
+        if (
+            lastRequest?.chunkSequence === chunkSequence &&
+            now - lastRequest.requestedAt <= RESUME_REQUEST_THROTTLE_MS
+        ) {
+            return;
+        }
+
+        pendingImage.lastResumeRequest = {chunkSequence, requestedAt: now};
+        try {
+            await this.communicationService.requestImageTransfer(eventId, imageIndex, chunkSequence);
+        } catch (error) {
+            console.error(
+                `ImageIngestService: failed to resume event ${eventId} image ${imageIndex} from chunk ${chunkSequence}:`,
+                error,
+            );
+        }
+    }
+
+    /** Restarts the inactivity timer for an image that is still being received. */
+    private resetImageInactivityTimeout(
+        eventId: number,
+        imageIndex: number,
+        pendingEvent: PendingEvent,
+        pendingImage: PendingImage,
+    ): void {
+        this.clearImageInactivityTimeout(pendingImage);
+        pendingImage.inactivityTimeout = setTimeout(() => {
+            pendingImage.inactivityTimeout = null;
+            if (
+                this.pendingEvents.get(eventId) !== pendingEvent ||
+                pendingEvent.images.get(imageIndex) !== pendingImage
+            ) {
+                return;
+            }
+
+            const missingChunk = this.findFirstMissingChunk(pendingImage);
+            if (missingChunk === null) {
+                return;
+            }
+
+            console.warn(
+                `ImageIngestService: event ${eventId} image ${imageIndex} inactive, requesting chunk ${missingChunk}.`
+            );
+            void this.requestImageResume(eventId, imageIndex, missingChunk, pendingImage);
+            this.resetImageInactivityTimeout(eventId, imageIndex, pendingEvent, pendingImage);
+        }, IMAGE_INACTIVITY_TIMEOUT_MS);
+    }
+
+    /** Cancels the inactivity timer associated with an image. */
+    private clearImageInactivityTimeout(pendingImage: PendingImage): void {
+        if (pendingImage.inactivityTimeout !== null) {
+            clearTimeout(pendingImage.inactivityTimeout);
+            pendingImage.inactivityTimeout = null;
+        }
+    }
+
+    /**
+     * Pauses pending image-transfer timers without discarding received chunks.
+     * Resume requests are reset so a reconnect can immediately request the
+     * first missing chunk again.
+     */
+    public pauseTransfers(): void {
+        for (const pendingEvent of this.pendingEvents.values()) {
+            for (const pendingImage of pendingEvent.images.values()) {
+                this.clearImageInactivityTimeout(pendingImage);
+                delete pendingImage.lastResumeRequest;
+            }
+        }
+    }
+
+    /** Finalizes an event once at a time and allows retry if persistence fails. */
+    private async finalizeIncidentOnce(eventId: number, pendingEvent: PendingEvent): Promise<void> {
+        if (pendingEvent.finalizing) {
+            return;
+        }
+
+        pendingEvent.finalizing = true;
+        try {
             await this.finalizeIncident(eventId, pendingEvent);
+        } catch (error) {
+            pendingEvent.finalizing = false;
+            throw error;
         }
     }
  
@@ -198,6 +374,9 @@ export class ImageIngestService {
      * and removes its completed transfer state.
      */
     private async finalizeIncident(eventId: number, pendingEvent: PendingEvent): Promise<void> {
+        for (const pendingImage of pendingEvent.images.values()) {
+            this.clearImageInactivityTimeout(pendingImage);
+        }
         console.log("Finalizing Incident", eventId);
         const occurrenceTime = new Date(pendingEvent.detectedAt);
         const sessionId = await this.sessionManager.getOrCreateSession(occurrenceTime);

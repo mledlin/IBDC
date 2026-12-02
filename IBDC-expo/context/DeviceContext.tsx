@@ -4,7 +4,7 @@
  * This file defines the shared device data and BLE operations, provides the
  * context wrapper component, and exposes a hook for accessing that context.
  */
-import React, {createContext, useContext, useEffect, useRef, useState} from "react";
+import React, {createContext, useCallback, useContext, useEffect, useRef, useState} from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {BleAdapter, BleDeviceInfo} from "@/ble/BleAdapter";
 import {
@@ -129,9 +129,10 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
   const disconnectListenerRef = useRef<(() => void) | null>(null);
 
   /** Replaces the adapter's disconnection subscription with one for the given adapter. */
-  function subscribeToAdapterDisconnect(adapter: BleAdapter): void {
+  const subscribeToAdapterDisconnect = useCallback((adapter: BleAdapter): void => {
     disconnectListenerRef.current?.();
     disconnectListenerRef.current = adapter.onDisconnected((deviceId) => {
+      imageIngestService.pauseTransfers();
       setIsConnected(false);
       setDevice((currentDevice) => {
         if (!currentDevice || currentDevice.id !== deviceId) {
@@ -140,12 +141,12 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
         return {...currentDevice, status: 'disconnected'};
       });
     });
-  }
+  }, [imageIngestService]);
 
   useEffect(() => {
     subscribeToAdapterDisconnect(bleAdapterRef.current);
     return () => disconnectListenerRef.current?.();
-  }, []);
+  }, [subscribeToAdapterDisconnect]);
 
     useEffect(() => {
     /** Loads the saved image-count preference before device status synchronization. */
@@ -221,7 +222,6 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
             await communicationService.writeSettings({
                 imagesPerEvent: count,
             });
-    await communicationService.writeSettings({imagesPerEvent: count});
         }
     }
 
@@ -263,9 +263,6 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
                         error,
                     );
                 });
-        communicationService.writeSettings({imagesPerEvent: desired}).catch((error)=> {
-          console.error("DeviceContext: failed to synchronize images-per-event settings:", error);
-        })
             }
         });
         return unsubscribe;
