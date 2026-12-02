@@ -33,11 +33,14 @@ const MOCK_PLATES = [
     "ASU3232",
 ];
 
-const MOCK_SEVERITIES = [
-    "minor",
-    "moderate",
-    "major",
+const MOCK_INJURIES: readonly ("Yes" | "No" | null)[] = [
+    null,
+    "Yes",
+    "No",
 ];
+const MOCK_SEVERITIES_OF_PASS: readonly (
+    "Intent" | "Unaware" | null
+)[] = [null, "Intent", "Unaware"];
 
 const MOCK_DRIVER_INFO = [
     "Unknown",
@@ -91,30 +94,12 @@ const MOCK_VEHICLES = [
 ];
 
 const MOCK_COORDINATES = [
-    {
-        lat: 33.3333,
-        long: -111.1111,
-    },
-    {
-        lat: 222.2222,
-        long: 212.1212,
-    },
-    {
-        lat: 44.4444,
-        long: -111.1111,
-    },
-    {
-        lat: 303.4484,
-        long: -212.0740,
-    },
-    {
-        lat: 30.3030,
-        long: -20.1234,
-    },
-    {
-        lat: 21.1234,
-        long: -119.1191,
-    },
+    { lat: 33.3333, long: -111.1111 },
+    { lat: 32.2226, long: -110.9747 },
+    { lat: 44.4444, long: -111.1111 },
+    { lat: 33.4484, long: -112.0740 },
+    { lat: 30.3030, long: -20.1234 },
+    { lat: 21.1234, long: -119.1191 },
 ];
 
 export type MockSessionRecord = {
@@ -129,7 +114,8 @@ export type MockIncidentRecord = {
     longitude: number | null;
     licensePlate: string | null;
     bestImageId: string | null;
-    injurySeverity: string | null;
+    injury: "Yes" | "No" | null;
+    severityOfPass: "Intent" | "Unaware" | null;
     driverPresent: number;
     driverInformation: string | null;
     extraComment: string | null;
@@ -298,9 +284,14 @@ export function createMockDataSet(
                     random,
                 ),
             bestImageId,
-            injurySeverity:
+            injury:
                 pickRandom(
-                    MOCK_SEVERITIES,
+                    MOCK_INJURIES,
+                    random,
+                ),
+            severityOfPass:
+                pickRandom(
+                    MOCK_SEVERITIES_OF_PASS,
                     random,
                 ),
             driverPresent:

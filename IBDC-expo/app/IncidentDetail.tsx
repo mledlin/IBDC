@@ -31,11 +31,21 @@ import {
     getIncidentImagesByIncidentId,
     getMockImageSource,
 } from "@/database/ImageDao";
+import {
+    isInjurySelection,
+    isSeverityOfPass,
+    type InjurySelection,
+    type SeverityOfPass,
+} from "@/domain/Incident";
 
 /**
- * Available injury severity values shown in the severity selector.
+ * Values shown in the injury and severity-of-pass selectors.
  */
-const SEVERITY_OPTIONS = ["None", "Minor", "Moderate", "Severe"];
+const INJURY_OPTIONS: readonly InjurySelection[] = ["Yes", "No"];
+const SEVERITY_OF_PASS_OPTIONS: readonly SeverityOfPass[] = [
+    "Intent",
+    "Unaware",
+];
 
 /**
  * Renders the incident detail screen and keeps the UI synchronized with
@@ -54,7 +64,9 @@ export default function IncidentDetail() {
     } = useLocalSearchParams();
 
     // Editable incident fields loaded from and synced to the database.
-    const [injurySeverity, setInjurySeverity] = useState("None");
+    const [injury, setInjury] = useState<InjurySelection | null>(null);
+    const [severityOfPass, setSeverityOfPass] =
+        useState<SeverityOfPass | null>(null);
     const [driverPresent, setDriverPresent] = useState(false);
     const [driverInfo, setDriverInfo] = useState("");
     const [extraComments, setExtraComments] = useState("");
@@ -95,7 +107,8 @@ export default function IncidentDetail() {
      */
     async function saveIncidentField(updates: {
         license_plate?: string | null;
-        injury_severity?: string | null;
+        injury?: InjurySelection | null;
+        severity_of_pass?: SeverityOfPass | null;
         driver_present?: number;
         driver_information?: string | null;
         extra_comment?: string | null;
@@ -134,7 +147,16 @@ export default function IncidentDetail() {
                         await getIncidentImagesByIncidentId(id);
 
                     setLicensePlateInput(incident?.license_plate ?? "");
-                    setInjurySeverity(incident?.injury_severity ?? "None");
+                    setInjury(
+                        isInjurySelection(incident?.injury)
+                            ? incident.injury
+                            : null,
+                    );
+                    setSeverityOfPass(
+                        isSeverityOfPass(incident?.severity_of_pass)
+                            ? incident.severity_of_pass
+                            : null,
+                    );
                     setDriverPresent(Boolean(incident?.driver_present));
                     setDriverInfo(incident?.driver_information ?? "");
                     setExtraComments(incident?.extra_comment ?? "");
@@ -160,7 +182,7 @@ export default function IncidentDetail() {
                     }else{
                         setThumbnailSource(null);
                     }
-                    } catch (error) {
+                } catch (error) {
                     console.error(
                         "Failed to load incident information",
                         error
@@ -196,10 +218,10 @@ export default function IncidentDetail() {
         const date = Number.isNaN(numericValue)
             ? new Date(value)
             : new Date(
-                  numericValue < 10_000_000_000
-                      ? numericValue * 1000
-                      : numericValue
-              );
+                numericValue < 10_000_000_000
+                    ? numericValue * 1000
+                    : numericValue
+            );
 
         if (Number.isNaN(date.getTime())) {
             return value;
@@ -278,13 +300,13 @@ export default function IncidentDetail() {
                             <Ionicons
                                 name="image-outline"
                                 size={36}
-                                color={theme.colors.textSecondary}
+                                color={theme.colors.surfaceText}
                             />
 
                             <Text
                                 style={[
                                     styles.noImageText,
-                                    { color: theme.colors.textSecondary },
+                                    { color: theme.colors.surfaceText },
                                 ]}
                             >
                                 No Image
@@ -338,7 +360,7 @@ export default function IncidentDetail() {
                             numberOfLines={1}
                             style={[
                                 styles.locationText,
-                                { color: theme.colors.text },
+                                { color: theme.colors.surfaceText },
                             ]}
                         >
                             {coordinateText}
@@ -346,21 +368,75 @@ export default function IncidentDetail() {
                     </View>
                 </View>
 
-                {/* Injury severity selector. */}
+                {/* Injury selector. */}
                 <View style={cardStyle}>
                     <Text
                         style={[
                             styles.sectionHeader,
-                            { color: theme.colors.textSecondary },
+                            { color: theme.colors.surfaceText },
                         ]}
                     >
-                        INJURY SEVERITY
+                        INJURY
                     </Text>
 
                     <View style={styles.severityRow}>
-                        {SEVERITY_OPTIONS.map((severity) => {
-                            const selected =
-                                injurySeverity === severity;
+                        {INJURY_OPTIONS.map((option) => {
+                            const selected = injury === option;
+
+                            return (
+                                <TouchableOpacity
+                                    key={option}
+                                    style={[
+                                        styles.severityButton,
+                                        {
+                                            borderColor: selected
+                                                ? theme.colors.primary
+                                                : theme.colors.border,
+                                            backgroundColor: selected
+                                                ? theme.colors.primary
+                                                : "transparent",
+                                        },
+                                    ]}
+                                    onPress={() => {
+                                        setInjury(option);
+                                        void saveIncidentField({
+                                            injury: option,
+                                        });
+                                    }}
+                                    activeOpacity={0.8}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.severityText,
+                                            {
+                                                color: selected
+                                                    ? "#ffffff"
+                                                    : theme.colors.surfaceText,
+                                            },
+                                        ]}
+                                    >
+                                        {option}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+                </View>
+
+                {/* This selection is independent of the injury selection. */}
+                <View style={cardStyle}>
+                    <Text
+                        style={[
+                            styles.sectionHeader,
+                            { color: theme.colors.surfaceText },
+                        ]}
+                    >
+                        SEVERITY OF PASS
+                    </Text>
+
+                    <View style={styles.severityRow}>
+                        {SEVERITY_OF_PASS_OPTIONS.map((severity) => {
+                            const selected = severityOfPass === severity;
 
                             return (
                                 <TouchableOpacity
@@ -377,9 +453,9 @@ export default function IncidentDetail() {
                                         },
                                     ]}
                                     onPress={() => {
-                                        setInjurySeverity(severity);
+                                        setSeverityOfPass(severity);
                                         void saveIncidentField({
-                                            injury_severity: severity,
+                                            severity_of_pass: severity,
                                         });
                                     }}
                                     activeOpacity={0.8}
@@ -390,7 +466,7 @@ export default function IncidentDetail() {
                                             {
                                                 color: selected
                                                     ? "#ffffff"
-                                                    : theme.colors.textSecondary,
+                                                    : theme.colors.surfaceText,
                                             },
                                         ]}
                                     >
@@ -407,7 +483,7 @@ export default function IncidentDetail() {
                     <Text
                         style={[
                             styles.sectionHeader,
-                            { color: theme.colors.textSecondary },
+                            { color: theme.colors.surfaceText },
                         ]}
                     >
                         VEHICLE
@@ -416,7 +492,7 @@ export default function IncidentDetail() {
                     <Text
                         style={[
                             styles.inputLabel,
-                            { color: theme.colors.textSecondary },
+                            { color: theme.colors.surfaceText },
                         ]}
                     >
                         LICENSE PLATE
@@ -443,7 +519,7 @@ export default function IncidentDetail() {
                                     license_plate: text,
                                 });
                             }}
-                            placeholder="ABC-1234"
+                            placeholder="e.g., ABC-1234"
                             placeholderTextColor={
                                 theme.colors.textSecondary
                             }
@@ -456,7 +532,7 @@ export default function IncidentDetail() {
                             <Text
                                 style={[
                                     styles.inputLabel,
-                                    { color: theme.colors.textSecondary },
+                                    { color: theme.colors.surfaceText },
                                 ]}
                             >
                                 MAKE
@@ -471,7 +547,7 @@ export default function IncidentDetail() {
                                         vehicle_make: text,
                                     });
                                 }}
-                                placeholder="Toyota"
+                                placeholder="e.g., Toyota"
                                 placeholderTextColor={
                                     theme.colors.textSecondary
                                 }
@@ -482,7 +558,7 @@ export default function IncidentDetail() {
                             <Text
                                 style={[
                                     styles.inputLabel,
-                                    { color: theme.colors.textSecondary },
+                                    { color: theme.colors.surfaceText },
                                 ]}
                             >
                                 MODEL
@@ -497,7 +573,7 @@ export default function IncidentDetail() {
                                         vehicle_model: text,
                                     });
                                 }}
-                                placeholder="Corolla"
+                                placeholder="e.g., Corolla"
                                 placeholderTextColor={
                                     theme.colors.textSecondary
                                 }
@@ -510,7 +586,7 @@ export default function IncidentDetail() {
                             <Text
                                 style={[
                                     styles.inputLabel,
-                                    { color: theme.colors.textSecondary },
+                                    { color: theme.colors.surfaceText },
                                 ]}
                             >
                                 COLOR
@@ -525,7 +601,7 @@ export default function IncidentDetail() {
                                         vehicle_color: text,
                                     });
                                 }}
-                                placeholder="White"
+                                placeholder="e.g., White"
                                 placeholderTextColor={
                                     theme.colors.textSecondary
                                 }
@@ -536,7 +612,7 @@ export default function IncidentDetail() {
                             <Text
                                 style={[
                                     styles.inputLabel,
-                                    { color: theme.colors.textSecondary },
+                                    { color: theme.colors.surfaceText },
                                 ]}
                             >
                                 YEAR
@@ -551,7 +627,7 @@ export default function IncidentDetail() {
                                         vehicle_year: text,
                                     });
                                 }}
-                                placeholder="2022"
+                                placeholder="e.g., 2022"
                                 placeholderTextColor={
                                     theme.colors.textSecondary
                                 }
@@ -567,7 +643,7 @@ export default function IncidentDetail() {
                     <Text
                         style={[
                             styles.sectionHeader,
-                            { color: theme.colors.textSecondary },
+                            { color: theme.colors.surfaceText },
                         ]}
                     >
                         DRIVER
@@ -577,7 +653,7 @@ export default function IncidentDetail() {
                         <Text
                             style={[
                                 styles.switchLabel,
-                                { color: theme.colors.text },
+                                { color: theme.colors.surfaceText },
                             ]}
                         >
                             Driver Present at Scene
@@ -602,7 +678,7 @@ export default function IncidentDetail() {
                     <Text
                         style={[
                             styles.inputLabel,
-                            { color: theme.colors.textSecondary },
+                            { color: theme.colors.surfaceText },
                         ]}
                     >
                         DRIVER INFORMATION
@@ -619,8 +695,8 @@ export default function IncidentDetail() {
                         }}
                         placeholder={
                             driverPresent
-                                ? "Enter driver information..."
-                                : "No driver present"
+                                ? "e.g., driver wearing a blue jacket"
+                                : "e.g., no driver present"
                         }
                         placeholderTextColor={theme.colors.textSecondary}
                         multiline
@@ -632,7 +708,7 @@ export default function IncidentDetail() {
                     <Text
                         style={[
                             styles.sectionHeader,
-                            { color: theme.colors.textSecondary },
+                            { color: theme.colors.surfaceText },
                         ]}
                     >
                         NOTES
@@ -641,7 +717,7 @@ export default function IncidentDetail() {
                     <Text
                         style={[
                             styles.inputLabel,
-                            { color: theme.colors.textSecondary },
+                            { color: theme.colors.surfaceText },
                         ]}
                     >
                         EXTRA COMMENTS
@@ -656,7 +732,7 @@ export default function IncidentDetail() {
                                 extra_comment: text,
                             });
                         }}
-                        placeholder="Any additional observations..."
+                        placeholder="e.g., rear bumper damage; vehicle headed east"
                         placeholderTextColor={theme.colors.textSecondary}
                         multiline
                     />
@@ -693,8 +769,8 @@ const styles = StyleSheet.create({
         paddingBottom: 28,
     },
     thumbnailPlaceholer: {
-        width: "100%", 
-        height: 280, 
+        width: "100%",
+        height: 280,
         alignItems: "center",
         justifyContent: "center",
     },

@@ -1,7 +1,7 @@
 // database/IncidentDao.ts
 
 import { getDatabase } from "./database";
-import { Incident } from "../domain/Incident"
+import type {InjurySelection, SeverityOfPass} from "../domain/Incident";
 
 //Retrieves incidents, with newest first
 export async function getAllIncidents() {
@@ -21,7 +21,8 @@ export async function createIncident(
     longitude: number | null,
     licensePlate: string | null,
     bestImageId: string | null,
-    injurySeverity: string | null,
+    injury: InjurySelection | null,
+    severityOfPass: SeverityOfPass | null,
     driverPresent: number,
     driverInformation: string | null,
     extraComment: string | null,
@@ -41,7 +42,8 @@ export async function createIncident(
             longitude,
             license_plate,
             best_image_id,
-            injury_severity,
+            injury,
+            severity_of_pass,
             driver_present,
             driver_information,
             extra_comment,
@@ -50,14 +52,15 @@ export async function createIncident(
             vehicle_color,
             vehicle_year,
             created_time
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         sessionId,
         latitude,
         longitude,
         licensePlate,
         bestImageId,
-        injurySeverity,
+        injury,
+        severityOfPass,
         driverPresent,
         driverInformation,
         extraComment,
@@ -71,17 +74,30 @@ export async function createIncident(
 //Updates image marked as best for an incident
 export async function updateIncidentBestImage(
     incidentId: string,
-    imageId: string
-) {
+    imageId: string,
+): Promise<void> {
     const database = await getDatabase();
 
-    await database.runAsync(
+    const result = await database.runAsync(
         `UPDATE incidents
          SET best_image_id = ?
-         WHERE id = ?`,
+         WHERE id = ?
+           AND EXISTS (
+               SELECT 1
+               FROM incident_images
+               WHERE incident_images.id = ?
+                 AND incident_images.incident_id = incidents.id
+           )`,
         imageId,
-        incidentId
+        incidentId,
+        imageId,
     );
+
+    if (result.changes !== 1) {
+        throw new Error(
+            "The incident was not found or the selected image does not belong to it.",
+        );
+    }
 }
 //Retrieves a singular incident by its ID
 export async function getIncidentById(incidentId: string) {
@@ -97,7 +113,8 @@ export async function updateIncidentDetails(
     incidentId: string,
     updates: {
         license_plate?: string | null;
-        injury_severity?: string | null;
+        injury?: InjurySelection | null;
+        severity_of_pass?: SeverityOfPass | null;
         driver_present?: number;
         driver_information?: string | null;
         extra_comment?: string | null;

@@ -17,6 +17,17 @@
 
 import type {ImageSourcePropType} from "react-native";
 
+export type InjurySelection = "Yes" | "No";
+export type SeverityOfPass = "Intent" | "Unaware";
+
+export function isInjurySelection(value: unknown): value is InjurySelection {
+    return value === "Yes" || value === "No";
+}
+
+export function isSeverityOfPass(value: unknown): value is SeverityOfPass {
+    return value === "Intent" || value === "Unaware";
+}
+
 export type Incident = {
     id: string;
     session_id: string;
@@ -25,7 +36,8 @@ export type Incident = {
     created_time: string | null;
     license_plate: string | null;
     best_image_id: string | null;
-    injury_severity: string | null;
+    injury: InjurySelection | null;
+    severity_of_pass: SeverityOfPass | null;
     driver_present: number;
     driver_information: string | null;
     extra_comment: string | null;
@@ -50,19 +62,15 @@ export type IncidentImage = {
     uri: ImageSourcePropType;
 };
 
-// This is a potential check to verify an incident is ready to be published as a PDF or by
-// other means. All data should be filled in to be true.
+// Required incident details used to determine whether the incident needs review.
 export function isIncidentComplete(incident: Incident): boolean {
-    const hasText = (value: unknown): boolean =>
+    const hasText = (value: unknown): value is string =>
         typeof value === "string" && value.trim().length > 0;
 
     return (
-        Array.isArray(incident.imageFiles) &&
-        incident.imageFiles.length > 0 &&
-        hasText(incident.best_image_id) &&
-        incident.latitude != null &&
-        incident.longitude != null &&
-        hasText(incident.created_time) &&
-        hasText(incident.license_plate)
+        isInjurySelection(incident.injury) &&
+        isSeverityOfPass(incident.severity_of_pass) &&
+        hasText(incident.license_plate) &&
+        hasText(incident.vehicle_color)
     );
 }
