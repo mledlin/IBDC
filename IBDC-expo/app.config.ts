@@ -1,4 +1,6 @@
+
 import { ExpoConfig, ConfigContext } from 'expo/config';
+
 /**
  * Use this command to view what config information will be available to end users -> npx expo config --type public
  * You should also avoid importing app.json or app.config.js directly in your JavaScript code, because this will import
@@ -72,6 +74,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
             },
         ],
         "expo-sqlite",
+        "expo-sqlite",
         [
             "react-native-ble-plx",
         ],
@@ -79,6 +82,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         "expo-font",
         "expo-image",
         "expo-sharing",
+        "expo-status-bar",
+        [
+            "expo-build-properties",
+            {
+                android: {
+                    enableMinifyInReleaseBuilds: false,
+                },
+            },
+        ],
         "expo-status-bar",
         [
             "expo-build-properties",

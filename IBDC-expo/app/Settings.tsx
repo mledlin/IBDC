@@ -14,6 +14,7 @@ import {
     getAllSessions,
     deleteAllSessions,
     deleteSessionsOlderThan,
+    getSessionHistoryData,
 } from "@/database/SessionDao";
 
 import {
@@ -30,9 +31,10 @@ import {
     StyleSheet,
     Switch,
     TouchableOpacity,
-    Alert, ScrollView,
+    Alert, ScrollView, TextInput,
 } from "react-native";
-
+import {TCP_CONFIG} from "@/utils/ServerConfig";
+import {uploadIncidentById} from "@/utils/TcpIncidentUpload";
 import {useTheme} from "@/context/ThemeContext";
 import {useDevice} from "@/context/DeviceContext"
 import {useRouter} from "expo-router";
@@ -55,6 +57,12 @@ export default function SettingsPage() {
     const [isClearingTestData, setIsClearingTestData] = useState(false);
     const [isSwitchingDevice, setIsSwitchingDevice] = useState(false);
     const [isGeneratingMockData, setIsGeneratingMockData] = useState(false);
+    const [isUploadingIncident, setIsUploadingIncident] = useState(false);
+    const [serverUserId, setServerUserId] = useState("");
+    const [deviceEventId, setDeviceEventId] = useState("");
+    const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
+    const [uploadIncidentChoices, setUploadIncidentChoices] = useState<Array<{id: string; sessionId: string}>>([]);
+    const [showIncidentChoices, setShowIncidentChoices] = useState(false);
     const [mockProgress, setMockProgress] = useState("");
     const mockGenerationInProgress = useRef(false);
     const [isUpdatingImagesPerEvent, setIsUpdatingImagesPerEvent,] = useState(false);
@@ -261,6 +269,65 @@ export default function SettingsPage() {
             mockGenerationInProgress.current = false;
             setIsGeneratingMockData(false);
             setMockProgress("");
+        }
+    };
+    /**
+     * Lists saved incidents so a test upload can use a deliberate selection.
+     */
+    const handleChooseIncident = async () => {
+        try {
+            const sessions = await getSessionHistoryData();
+            const choices = sessions.flatMap(session =>
+                (session.incidents ?? []).map(incident => ({
+                    id: incident.id,
+                    sessionId: session.id,
+                }))
+            );
+            setUploadIncidentChoices(choices);
+            setShowIncidentChoices(true);
+            if (choices.length === 0) {
+                Alert.alert("No Incidents", "Create or record an incident first.");
+            }
+        } catch (error) {
+            Alert.alert("Load Failed", error instanceof Error ? error.message : String(error));
+        }
+    };
+
+    /**
+     * Sends one selected incident using the server's Protobuf protocol.
+     * The device event ID must come from the physical device in production.
+     */
+    const handleUploadIncident = async () => {
+        if (isUploadingIncident) return;
+        if (!selectedIncidentId) {
+            Alert.alert("Select Incident", "Choose an incident to upload.");
+            return;
+        }
+        if (!serverUserId.trim()) {
+            Alert.alert("User ID Required", "Enter a valid server user ID.");
+            return;
+        }
+        const eventId = Number(deviceEventId.trim());
+        if (!/^\d+$/.test(deviceEventId.trim()) || !Number.isSafeInteger(eventId) || eventId > 0xffffffff) {
+            Alert.alert("Invalid Event ID", "Enter the numeric event ID supplied by the IBDC device (uint32).");
+            return;
+        }
+
+        setIsUploadingIncident(true);
+        try {
+            const result = await uploadIncidentById(selectedIncidentId, {
+                userId: serverUserId,
+                deviceEventId: eventId,
+            });
+            Alert.alert(
+                "Incident Uploaded",
+                `Local incident: ${result.localIncidentId}\nServer incident: ${result.serverIncidentId}\n${result.message}`
+            );
+        } catch (error) {
+            console.error("TCP incident upload failed:", error);
+            Alert.alert("Upload Failed", error instanceof Error ? error.message : String(error));
+        } finally {
+            setIsUploadingIncident(false);
         }
     };
 
@@ -567,6 +634,67 @@ export default function SettingsPage() {
                             Switching disconnects the current device. Scan again on Pair Device.
                         </Text>
                     </View>
+                    <Text style={[styles.settingDescription, {color: theme.colors.textSecondary}]}>
+                        TCP Server: {TCP_CONFIG.host}:{TCP_CONFIG.port}
+                    </Text>
+                    <Text style={[styles.sectionLabel, {color: theme.colors.text}]}>TCP INCIDENT UPLOAD (TEST)</Text>
+                    <Text style={[styles.settingDescription, {color: theme.colors.textSecondary}]}>
+                        Use a valid server user ID and the numeric device event ID. Do not reuse a previously uploaded event ID.
+                    </Text>
+                    <TextInput
+                        style={[styles.uploadInput, {color: theme.colors.text, borderColor: theme.colors.border}]}
+                        placeholder="Server user ID"
+                        placeholderTextColor={theme.colors.textSecondary}
+                        value={serverUserId}
+                        onChangeText={setServerUserId}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                    />
+                    <TextInput
+                        style={[styles.uploadInput, {color: theme.colors.text, borderColor: theme.colors.border}]}
+                        placeholder="Device event ID (numeric)"
+                        placeholderTextColor={theme.colors.textSecondary}
+                        value={deviceEventId}
+                        onChangeText={setDeviceEventId}
+                        keyboardType="number-pad"
+                    />
+                    <TouchableOpacity
+                        style={[styles.addMockButton, {backgroundColor: theme.colors.primary, borderRadius: theme.radii.md}]}
+                        onPress={() => void handleChooseIncident()}
+                        disabled={isUploadingIncident}
+                    >
+                        <Text style={[styles.actionButtonText, {color: theme.colors.primaryForeground}]}>Choose Incident</Text>
+                    </TouchableOpacity>
+                    {showIncidentChoices && uploadIncidentChoices.map(incident => (
+                        <TouchableOpacity
+                            key={incident.id}
+                            style={{paddingVertical: 8}}
+                            onPress={() => {
+                                setSelectedIncidentId(incident.id);
+                                setShowIncidentChoices(false);
+                            }}
+                        >
+                            <Text style={{color: theme.colors.text}}>
+                                {incident.id} (session {incident.sessionId})
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
+                    <Text style={[styles.settingDescription, {color: theme.colors.textSecondary}]}>
+                        Selected: {selectedIncidentId ?? "None"}
+                    </Text>
+                    <TouchableOpacity
+                        style={[styles.addMockButton, {
+                            backgroundColor: theme.colors.primary,
+                            borderRadius: theme.radii.md,
+                            opacity: isUploadingIncident ? 0.6 : 1,
+                        }]}
+                        onPress={() => void handleUploadIncident()}
+                        disabled={isUploadingIncident}
+                    >
+                        <Text style={[styles.actionButtonText, {color: theme.colors.primaryForeground}]}>
+                            {isUploadingIncident ? "Uploading Incident..." : "Upload Selected Incident (TCP)"}
+                        </Text>
+                    </TouchableOpacity>
                     <TouchableOpacity
                         style={[
                             styles.addMockButton,
@@ -645,6 +773,14 @@ export default function SettingsPage() {
 }
 
 const styles = StyleSheet.create({
+    uploadInput: {
+        borderWidth: 1,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+        marginTop: 12,
+        fontSize: 16,
+    },
     scrollContent: {
         flexGrow: 1,
         paddingTop: 16,
