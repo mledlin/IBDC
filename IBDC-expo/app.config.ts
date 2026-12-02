@@ -31,6 +31,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
 
     android: {
+        config: {
+            googleMaps: {
+                apiKey: process.env.GOOGLE_MAPS_API_KEY,
+            },
+        },
         adaptiveIcon: {
             backgroundColor: "#E6F4FE",
             foregroundImage: "./assets/images/android-icon-foreground.png",
@@ -66,17 +71,19 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         ],
         "expo-asset",
         [
-            "expo-location", 
+            "expo-location",
             {
-                locationAlwaysAndWhenInUsePermission: "Allow IBDC to use your location.",
-                //androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
-                //iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
+                locationAlwaysAndWhenInUsePermission: "Allow IBDC to record incident locations during a ride, including when your screen is locked.",
+                locationWhenInUsePermission: "Allow IBDC to record incident locations during a ride.",
+                isIosBackgroundLocationEnabled: true,
+                isAndroidForegroundServiceEnabled: true,
+                androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
             },
         ],
         "expo-sqlite",
-        "expo-sqlite",
         [
             "react-native-ble-plx",
+            { modes: ["central"] },
         ],
         "expo-web-browser",
         "expo-font",
@@ -91,17 +98,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
                 },
             },
         ],
-        "expo-status-bar",
-        [
-            "expo-build-properties",
-            {
-                android: {
-                    enableMinifyInReleaseBuilds: false,
-                },
-            },
-        ],
+        "expo-maps",
     ],
-
     experiments: {
         typedRoutes: true,
         reactCompiler: true,

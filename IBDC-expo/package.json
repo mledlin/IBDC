@@ -1,6 +1,6 @@
 {
   "name": "ibdc-expo",
-  "main": "expo-router/entry",
+  "main": "index.js",
   "version": "1.0.0",
   "scripts": {
     "start": "expo start",
@@ -46,6 +46,7 @@
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
     "expo-location": "~58.0.23",
+    "expo-maps": "~58.0.11",
     "expo-print": "~58.0.9",
     "expo-router": "~58.0.33",
     "expo-sharing": "~58.0.24",
@@ -54,6 +55,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "expo-task-manager": "~58.0.14",
     "expo-web-browser": "~58.1.0",
     "google-protobuf": "^4.0.2",
     "protobufjs": "^8.8.1",

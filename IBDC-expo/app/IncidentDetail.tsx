@@ -40,6 +40,9 @@ import {
     type SeverityOfPass,
 } from "@/domain/Incident";
 
+import { AppleMaps, GoogleMaps, CameraPosition } from 'expo-maps';
+
+
 /**
  * Values shown in the injury and severity-of-pass selectors.
  */
@@ -266,11 +269,22 @@ export default function IncidentDetail() {
         });
     }
 
-    // Format the incident coordinates for display
-    const coordinateText =
-        typeof latitude === "string" && typeof longitude === "string"
-            ? `${Number(latitude).toFixed(4)}, ${Number(longitude).toFixed(4)}`
-            : "Location unavailable";
+    const incidentLatitude =
+        typeof latitude === "string" && latitude.trim()
+            ? Number(latitude)
+            : Number.NaN;
+    const incidentLongitude =
+        typeof longitude === "string" && longitude.trim()
+            ? Number(longitude)
+            : Number.NaN;
+    const hasValidCoordinates =
+        Number.isFinite(incidentLatitude) &&
+        Number.isFinite(incidentLongitude) &&
+        Math.abs(incidentLatitude) <= 90 &&
+        Math.abs(incidentLongitude) <= 180;
+    const coordinateText = hasValidCoordinates
+        ? `${incidentLatitude.toFixed(4)}, ${incidentLongitude.toFixed(4)}`
+        : "Location unavailable";
 
     // Shared themed styling
     const sharedInputStyle = [
@@ -291,6 +305,53 @@ export default function IncidentDetail() {
         },
     ];
 
+    function renderMap() {
+        if (!hasValidCoordinates || Platform.OS === "web") {
+            return (
+                <View
+                    style={[
+                        styles.mapPlaceholder,
+                        { backgroundColor: theme.colors.background },
+                    ]}
+                >
+                    <Ionicons
+                        name="map-outline"
+                        size={30}
+                        color={theme.colors.textSecondary}
+                    />
+                    <Text style={{ color: theme.colors.textSecondary }}>
+                        {!hasValidCoordinates
+                            ? "Location data unavailable"
+                            : "Map preview unavailable on web"}
+                    </Text>
+                </View>
+            );
+        }
+
+        const pos: CameraPosition = {
+            coordinates: {
+                longitude: incidentLongitude,
+                latitude: incidentLatitude,
+            },
+            zoom: 18,
+        };
+        if (Platform.OS === "android") {
+            return (<GoogleMaps.View
+                style={styles.map}
+                cameraPosition={pos}
+            >
+            </GoogleMaps.View>)
+        }
+        else if (Platform.OS === "ios") {
+            return (<AppleMaps.View
+                style={styles.map}
+                cameraPosition={pos}
+            >
+            </AppleMaps.View>)
+        }
+        return null;
+    }
+
     return (
         <KeyboardAvoidingView
             style={[
@@ -300,8 +361,10 @@ export default function IncidentDetail() {
             behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
             <ScrollView
+                style={styles.scrollView}
                 contentContainerStyle={styles.container}
                 keyboardShouldPersistTaps="handled"
+                keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
                 showsVerticalScrollIndicator={false}
             >
                 <View style={styles.titleRow}>
@@ -378,6 +441,35 @@ export default function IncidentDetail() {
                             Change Photo
                         </Text>
                     </TouchableOpacity>
+                </View>
+
+                <View
+                    style={[
+                        styles.locationCard,
+                        {
+                            borderColor: theme.colors.border,
+                            backgroundColor: theme.colors.surface,
+                        },
+                    ]}
+                >
+                    <View style={styles.locationHeader}>
+                        <View style={styles.locationTitleRow}>
+                            <Ionicons
+                                name="location-outline"
+                                size={18}
+                                color={theme.colors.primary}
+                            />
+                            <Text
+                                style={[
+                                    styles.locationTitle,
+                                    { color: theme.colors.surfaceText },
+                                ]}
+                            >
+                                Location
+                            </Text>
+                        </View>
+                    </View>
+                    <View style={styles.mapFrame}>{renderMap()}</View>
                 </View>
 
                 {/* Incident capture time and location */}
@@ -816,9 +908,12 @@ const styles = StyleSheet.create({
     screen: {
         flex: 1,
     },
+    scrollView: {
+        flex: 1,
+    },
     container: {
         flexGrow: 1,
-        paddingBottom: 28,
+        paddingBottom: 48,
     },
     thumbnailPlaceholer: {
         width: "100%",
@@ -857,6 +952,39 @@ const styles = StyleSheet.create({
         width: "100%",
         aspectRatio: 1.65,
         overflow: "hidden",
+    },
+    locationCard: {
+        borderWidth: 1,
+        borderRadius: 18,
+        padding: 12,
+        marginHorizontal: 12,
+        marginTop: 16,
+        marginBottom: 4,
+    },
+    locationHeader: {
+        marginBottom: 12,
+    },
+    locationTitleRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 7,
+        marginBottom: 4,
+    },
+    locationTitle: {
+        fontSize: 15,
+        fontWeight: "700",
+    },
+    mapFrame: {
+        height: 220,
+        width: "100%",
+        borderRadius: 12,
+        overflow: "hidden",
+    },
+    mapPlaceholder: {
+        flex: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
     },
     thumbnail: {
         width: "100%",
@@ -1040,4 +1168,8 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: "800",
     },
+    map: {
+        height: "100%",
+        width: "100%",
+    }
 });

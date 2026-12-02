@@ -113,6 +113,7 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
 
   const mockBleAdapter = dependencies.bleAdapter;
   const bleAdapterRef = useRef<BleAdapter>(mockBleAdapter);
+  const connectedId = useRef<string | null>(null);
   const communicationService = dependencies.communicationService;
   const simulatedDevice = dependencies.simulatedDevice;
   const imageIngestService = dependencies.imageIngestService;
@@ -132,8 +133,14 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
   const subscribeToAdapterDisconnect = useCallback((adapter: BleAdapter): void => {
     disconnectListenerRef.current?.();
     disconnectListenerRef.current = adapter.onDisconnected((deviceId) => {
+      if (connectedId.current !== deviceId || bleAdapterRef.current !== adapter) {
+        return;
+      }
+
+      connectedId.current = null;
       imageIngestService.pauseTransfers();
-      setIsConnected(false);
+      imageIngestService.endConnectionSession();
+      setIsConnected(adapter.isConnected());
       setDevice((currentDevice) => {
         if (!currentDevice || currentDevice.id !== deviceId) {
           return currentDevice;
@@ -145,8 +152,13 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
 
   useEffect(() => {
     subscribeToAdapterDisconnect(bleAdapterRef.current);
-    return () => disconnectListenerRef.current?.();
-  }, [subscribeToAdapterDisconnect]);
+    return () => {
+      disconnectListenerRef.current?.();
+      connectedId.current = null;
+      imageIngestService.pauseTransfers();
+      imageIngestService.endConnectionSession();
+    };
+  }, [imageIngestService, subscribeToAdapterDisconnect]);
 
     useEffect(() => {
     /** Loads the saved image-count preference before device status synchronization. */
@@ -179,7 +191,15 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
             return;
         }
         if (modeRef.current === 'mock') simulatedDevice.stop();
-        await bleAdapterRef.current.disconnect();
+        const currentAdapter = bleAdapterRef.current;
+        try {
+            await currentAdapter.disconnect();
+        } finally {
+            imageIngestService.pauseTransfers();
+            imageIngestService.endConnectionSession();
+            connectedId.current = null;
+        }
+
         //load the native BLE module only when the real device is selected.
         let nextAdapter: BleAdapter;
         try {
@@ -191,7 +211,7 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
             throw new Error(`Unable to initialize the ${mode} BLE adapter: ${detail}`);
         }
         bleAdapterRef.current = nextAdapter;
-      subscribeToAdapterDisconnect(nextAdapter);
+        subscribeToAdapterDisconnect(nextAdapter);
         communicationService.setAdapter(nextAdapter);
         setIsConnected(nextAdapter.isConnected());
         modeRef.current = mode;
@@ -334,20 +354,37 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
         if (!selectedDevice) {
             throw new Error(`Device with ID ${deviceId} not found in scanned devices.`);
         }
-        await bleAdapterRef.current.connect(deviceId);
+        const adapter = bleAdapterRef.current;
+        await adapter.connect(deviceId);
+        if (bleAdapterRef.current !== adapter) {
+            await adapter.disconnect();
+            return;
+        }
+
+        connectedId.current = deviceId;
         setIsConnected(true);
-    try {
-      await imageIngestService.createConnectionSession(new Date());
-    } catch (error) {
-      try {
-        await bleAdapterRef.current.disconnect();
-      } catch (disconnectError) {
-        console.error("DeviceContext: failed to disconnect after session creation failed:", disconnectError);
-      } finally {
-        setIsConnected(bleAdapterRef.current.isConnected());
-      }
-      throw error;
-    }
+
+        try {
+            await imageIngestService.createConnectionSession(new Date());
+        } catch (error) {
+            if (bleAdapterRef.current === adapter && connectedId.current === deviceId) {
+                try {
+                    await adapter.disconnect();
+                } catch (disconnectError) {
+                    console.error(
+                        "DeviceContext: failed to disconnect after session creation failed:",
+                        disconnectError,
+                    );
+                } finally {
+                    connectedId.current = null;
+                    imageIngestService.pauseTransfers();
+                    imageIngestService.endConnectionSession();
+                    setIsConnected(adapter.isConnected());
+                }
+            }
+            throw error;
+        }
+        if (connectedId.current !== deviceId || bleAdapterRef.current !== adapter) return;
         // Simulated device state only exist in mock mode.
         const initialState = modeRef.current === "mock" ? simulatedDevice.getState() : undefined;
 
@@ -386,8 +423,20 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
    */
   async function disconnect(): Promise<void> {
         if (modeRef.current === 'mock') simulatedDevice.stop();
-        await bleAdapterRef.current.disconnect();
-        setIsConnected(bleAdapterRef.current.isConnected());
+        const adapter = bleAdapterRef.current;
+        try {
+            await adapter.disconnect();
+        } finally {
+            if (bleAdapterRef.current === adapter) {
+                connectedId.current = null;
+                imageIngestService.pauseTransfers();
+                imageIngestService.endConnectionSession();
+                setIsConnected(adapter.isConnected());
+                setDevice((currentDevice) => currentDevice
+                    ? {...currentDevice, status: "disconnected"}
+                    : currentDevice);
+            }
+        }
     }
 
   /**
