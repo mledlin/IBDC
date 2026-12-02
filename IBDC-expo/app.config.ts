@@ -84,7 +84,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         "expo-font",
         "expo-image",
         "expo-sharing",
-        "expo-status-bar"
+        "expo-status-bar",
+        "expo-maps"
     ],
 
     experiments: {

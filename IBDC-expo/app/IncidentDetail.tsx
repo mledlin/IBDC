@@ -38,6 +38,9 @@ import {
     type SeverityOfPass,
 } from "@/domain/Incident";
 
+import { AppleMaps, GoogleMaps, CameraPosition } from 'expo-maps';
+
+
 /**
  * Values shown in the injury and severity-of-pass selectors.
  */
@@ -261,6 +264,54 @@ export default function IncidentDetail() {
         },
     ];
 
+    function renderMap (longitude = -111.9280, latitude = 33.4246) {
+    if ((typeof(longitude) || typeof(latitude)) !== "number") {
+        console.error("Coordinates are not of type number");
+        return null;
+    }
+    if (Math.abs(latitude) > 90) {
+        console.error("Latitude is not in valid range [-90,90]");
+        return null;
+    }
+    if (Math.abs(longitude) > 180) {
+        console.error("Longitude is not in valid range [-180,180]");
+        return null;
+    }
+
+        if (Platform.OS === "android") {
+            console.log("Rendering GoogleMap\n");
+            const pos: CameraPosition = {
+                coordinates: {
+                    longitude: longitude,
+                    latitude: latitude,
+                },
+                zoom: 19
+            }
+            return (<GoogleMaps.View
+                style={styles.map}
+                cameraPosition={pos}>
+            </GoogleMaps.View>)
+        }
+        else if (Platform.OS === "ios") {
+            console.log("Rendering AppleMap\n");
+           const pos: CameraPosition = {
+                coordinates: {
+                    longitude: longitude,
+                    latitude: latitude
+                },
+                zoom: 18
+            }
+            return (<AppleMaps.View
+                style={styles.map}
+                cameraPosition={pos}>
+            </AppleMaps.View>)
+        }
+        else {
+            console.log("Map only rendered on iOS or android.");
+            return null;
+        }
+    }
+
     return (
         <KeyboardAvoidingView
             style={[
@@ -278,6 +329,10 @@ export default function IncidentDetail() {
                     Incident Details
                 </Text>
 
+                <Text style={[styles.title, { color: theme.colors.text }]}>
+                    Location
+                </Text>
+                {renderMap()}
                 <View
                     style={[
                         styles.photoContainer,
@@ -973,4 +1028,8 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: "800",
     },
+    map: {
+        height: "20%",
+        width: "100%",
+    }
 });
