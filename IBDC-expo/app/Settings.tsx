@@ -14,6 +14,7 @@ import {
     getAllSessions,
     deleteAllSessions,
     deleteSessionsOlderThan,
+    getSessionHistoryData,
 } from "@/database/SessionDao";
 
 import {
@@ -32,7 +33,9 @@ import {
     TouchableOpacity,
     Alert, ScrollView,
 } from "react-native";
-
+import useUserUploadPermissions from "@/hooks/useUserUploadPermissions";
+import {DefaultServerUploadAdapter} from "@/utils/ServerUploadAdapter";
+import {uploadSession} from "@/utils/DataUpload";
 import {useTheme} from "@/context/ThemeContext";
 import {useDevice} from "@/context/DeviceContext"
 import {useRouter} from "expo-router";
@@ -47,7 +50,9 @@ import {useSafeAreaInsets} from "react-native-safe-area-context";
  * mock sessions and incidents to the local database.
  *
  * @returns The settings screen UI.
+ *
  */
+
 export default function SettingsPage() {
     const {theme} = useTheme();
     const router = useRouter();
@@ -59,6 +64,9 @@ export default function SettingsPage() {
     const mockGenerationInProgress = useRef(false);
     const [isUpdatingImagesPerEvent, setIsUpdatingImagesPerEvent,] = useState(false);
     const insets = useSafeAreaInsets();
+    const {permission, error, isLoading, updatePermission} = useUserUploadPermissions();
+
+
     /**
      * Available age thresholds for bulk deleting older stored data.
      */
@@ -263,7 +271,30 @@ export default function SettingsPage() {
             setMockProgress("");
         }
     };
+    /**
+     * Test for locally prepared session for server upload
+     */
+    const handleTestServerUpload = async () => {
+        try {
+            const sessions = await getSessionHistoryData();
 
+            if(sessions.length === 0){
+                Alert.alert("No Sessions", "No sessions available to upload.");
+                return;
+            }
+            const session = sessions[0];   
+           const result = await uploadSession(session, {
+                endpoint: "http://10.0.2.2:3000/upload",
+           });
+           
+           console.log("Server Upload Result:", result);
+            Alert.alert("Upload Successful", `Session ${result.sessionId} uploaded successfully.`);
+        }
+        catch (error) {
+            console.error("Server upload failed:", error);
+            Alert.alert("Upload Failed", "Session could not be prepared");
+        }
+    };
     const handleClearTestRideData = () => {
         Alert.alert("Clear Test Ride Data?",
             "This will permenetly delete every ride session, incident, and saved incident photo. App settings and paired decices will not be chnaged.",
@@ -297,6 +328,38 @@ export default function SettingsPage() {
             ]
         );
     };
+
+    function renderPermissionsToggle () {
+        return permission === undefined ? null:(
+            <View style={[
+                styles.retentionSection,
+                {
+                    backgroundColor: theme.colors.background,
+                    borderColor: theme.colors.border,
+                    borderRadius: theme.radii.md,
+                },
+            ]}>
+                <View style={styles.settingsToggle}>
+            <Switch
+                style={{flexDirection: 'row'}}
+                value = {permission.permission}
+                thumbColor={theme.colors.primary}
+            onValueChange={async () => {
+                await updatePermission();
+                //console.log("Current permission after update: ", permission.permission + "\n");
+            }}>
+            </Switch>
+                <Text style={[styles.settingLabel, {color: theme.colors.text}]}>
+                    Upload Permission: {permission.permission.toString().toUpperCase()}
+                </Text>
+                </View>
+                <Text style={{color: theme.colors.textSecondary, marginBottom: 16}}>
+                    Permits incident information uploads to the a data analytic server.
+                </Text>
+
+        </View>
+        )
+    }
 
     return (
         <View
@@ -517,7 +580,7 @@ export default function SettingsPage() {
                         </Text>
                     </TouchableOpacity>
                 </View>
-
+                {renderPermissionsToggle()}
 
                 <View style={[
                     styles.debugSection,
@@ -560,13 +623,30 @@ export default function SettingsPage() {
                                 }}
                                 thumbColor={theme.colors.primary}
                             />
-                            <Text
-                                style={[styles.settingLabel, {color: theme.colors.text}]}>{deviceMode === 'real' ? 'Real IBDC device' : 'Simulated IBDC device'}</Text>
+                            <Text style={[styles.settingLabel, {color: theme.colors.text}]}>
+                                {deviceMode === 'real' ? 'Real IBDC device' : 'Simulated IBDC device'}</Text>
                         </View>
                         <Text style={{color: theme.colors.textSecondary, marginBottom: 16}}>
                             Switching disconnects the current device. Scan again on Pair Device.
                         </Text>
                     </View>
+                    <TouchableOpacity
+                    style={[
+                        styles.addMockButton,
+                        {backgroundColor: theme.colors.primary,
+                            borderRadius: theme.radii.md,
+                        },
+                    ]}
+                    onPress={handleTestServerUpload}
+                    >
+                        <Text
+                        style = {[
+                            styles.actionButtonText,
+                            {color: theme.colors.primaryForeground},
+                        ]}
+                        >
+                            Test Server Upload </Text>
+                            </TouchableOpacity>
                     <TouchableOpacity
                         style={[
                             styles.addMockButton,
@@ -638,7 +718,6 @@ export default function SettingsPage() {
                         </Text>
                     </TouchableOpacity>
                 </View>
-
             </ScrollView>
         </View>
     );

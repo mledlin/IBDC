@@ -2,8 +2,6 @@
  * SessionManager is responsible for determining if incoming data should be appended to an existing session or if
  * a new session in the database should be created.
  */
-
-
 // This interface determines what type of data SessionManager should query in order to determine incoming data's home.
 export interface SessionInfo {
     id: string,
@@ -18,10 +16,8 @@ export interface SessionPersistence {
 }
 
 export class SessionManager {
-
     private persistence: SessionPersistence;
     private sessionOperation: Promise<void> = Promise.resolve();
-
 
     public constructor(sessionPersistence: SessionPersistence) {
         this.persistence = sessionPersistence;

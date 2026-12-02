@@ -113,6 +113,7 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
 
   const mockBleAdapter = dependencies.bleAdapter;
   const bleAdapterRef = useRef<BleAdapter>(mockBleAdapter);
+  const connectedId = useRef<string | null>(null);
   const communicationService = dependencies.communicationService;
   const simulatedDevice = dependencies.simulatedDevice;
   const imageIngestService = dependencies.imageIngestService;
@@ -132,6 +133,13 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
   const subscribeToAdapterDisconnect = useCallback((adapter: BleAdapter): void => {
     disconnectListenerRef.current?.();
     disconnectListenerRef.current = adapter.onDisconnected((deviceId) => {
+      if (bleAdapterRef.current !== adapter) {
+        return;
+      }
+      if (connectedId.current === deviceId) {
+        connectedId.current = null;
+        imageIngestService.endConnectionSession();
+      }
       imageIngestService.pauseTransfers();
       setIsConnected(false);
       setDevice((currentDevice) => {
@@ -145,8 +153,12 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
 
   useEffect(() => {
     subscribeToAdapterDisconnect(bleAdapterRef.current);
-    return () => disconnectListenerRef.current?.();
-  }, [subscribeToAdapterDisconnect]);
+    return () => {
+      disconnectListenerRef.current?.();
+      connectedId.current = null;
+      imageIngestService.endConnectionSession();
+    };
+  }, [subscribeToAdapterDisconnect, imageIngestService]);
 
     useEffect(() => {
     /** Loads the saved image-count preference before device status synchronization. */
@@ -180,6 +192,9 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
         }
         if (modeRef.current === 'mock') simulatedDevice.stop();
         await bleAdapterRef.current.disconnect();
+        imageIngestService.pauseTransfers();
+        imageIngestService.endConnectionSession();
+        connectedId.current = null;
         //load the native BLE module only when the real device is selected.
         let nextAdapter: BleAdapter;
         try {
@@ -191,7 +206,7 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
             throw new Error(`Unable to initialize the ${mode} BLE adapter: ${detail}`);
         }
         bleAdapterRef.current = nextAdapter;
-      subscribeToAdapterDisconnect(nextAdapter);
+        subscribeToAdapterDisconnect(nextAdapter);
         communicationService.setAdapter(nextAdapter);
         setIsConnected(nextAdapter.isConnected());
         modeRef.current = mode;
@@ -334,20 +349,24 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
         if (!selectedDevice) {
             throw new Error(`Device with ID ${deviceId} not found in scanned devices.`);
         }
-        await bleAdapterRef.current.connect(deviceId);
+        const adapter = bleAdapterRef.current;
+        await adapter.connect(deviceId);
+        connectedId.current = deviceId;
         setIsConnected(true);
     try {
       await imageIngestService.createConnectionSession(new Date());
     } catch (error) {
       try {
-        await bleAdapterRef.current.disconnect();
+        await adapter.disconnect();
       } catch (disconnectError) {
         console.error("DeviceContext: failed to disconnect after session creation failed:", disconnectError);
       } finally {
-        setIsConnected(bleAdapterRef.current.isConnected());
+        connectedId.current = null;
+        setIsConnected(adapter.isConnected());
       }
       throw error;
     }
+        if (connectedId.current !== deviceId || bleAdapterRef.current !== adapter) return;
         // Simulated device state only exist in mock mode.
         const initialState = modeRef.current === "mock" ? simulatedDevice.getState() : undefined;
 
@@ -388,6 +407,9 @@ export function DeviceProvider({ children, dependencies }: DeviceProviderProps) 
         if (modeRef.current === 'mock') simulatedDevice.stop();
         await bleAdapterRef.current.disconnect();
         setIsConnected(bleAdapterRef.current.isConnected());
+        imageIngestService.endConnectionSession();
+        imageIngestService.pauseTransfers();
+        connectedId.current = null;
     }
 
   /**

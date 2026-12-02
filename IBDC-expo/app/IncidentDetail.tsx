@@ -18,10 +18,12 @@ import {
     Switch,
     KeyboardAvoidingView,
     Platform,
+    Alert,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useTheme } from "@/context/ThemeContext";
 import { Ionicons } from "@expo/vector-icons";
+import { exportIncidentToPdf } from "@/utils/SessionExport";
 import {
     deleteIncident,
     getIncidentById,
@@ -37,6 +39,9 @@ import {
     type InjurySelection,
     type SeverityOfPass,
 } from "@/domain/Incident";
+
+import { AppleMaps, GoogleMaps, CameraPosition } from 'expo-maps';
+
 
 /**
  * Values shown in the injury and severity-of-pass selectors.
@@ -82,6 +87,34 @@ export default function IncidentDetail() {
 
     // Null means the placeholder should be displayed.
     const [thumbnailSource, setThumbnailSource] = useState<any>(null);
+    const [isExporting, setIsExporting] = useState(false);
+
+    /**
+     * Exports the selected incident as a PDF.
+     */
+    async function handleExportIncident() {
+        if (typeof id !== "string" || isExporting) {
+            return;
+        }
+
+        setIsExporting(true);
+
+        try {
+            const incident = await getIncidentById(id);
+
+            if (!incident) {
+                Alert.alert("Export Failed", "Incident not found.");
+                return;
+            }
+
+            await exportIncidentToPdf(incident);
+        } catch (error) {
+            console.error("Failed to export incident", error);
+            Alert.alert("Export Failed", "Could not export incident PDF.");
+        } finally {
+            setIsExporting(false);
+        }
+    }
 
     /**
      * Deletes the current incident and returns to the previous screen.
@@ -261,6 +294,54 @@ export default function IncidentDetail() {
         },
     ];
 
+    function renderMap (longitude = -111.9280, latitude = 33.4246) {
+    if ((typeof(longitude) || typeof(latitude)) !== "number") {
+        console.error("Coordinates are not of type number");
+        return null;
+    }
+    if (Math.abs(latitude) > 90) {
+        console.error("Latitude is not in valid range [-90,90]");
+        return null;
+    }
+    if (Math.abs(longitude) > 180) {
+        console.error("Longitude is not in valid range [-180,180]");
+        return null;
+    }
+
+        if (Platform.OS === "android") {
+            console.log("Rendering GoogleMap\n");
+            const pos: CameraPosition = {
+                coordinates: {
+                    longitude: longitude,
+                    latitude: latitude,
+                },
+                zoom: 19
+            }
+            return (<GoogleMaps.View
+                style={styles.map}
+                cameraPosition={pos}>
+            </GoogleMaps.View>)
+        }
+        else if (Platform.OS === "ios") {
+            console.log("Rendering AppleMap\n");
+           const pos: CameraPosition = {
+                coordinates: {
+                    longitude: longitude,
+                    latitude: latitude
+                },
+                zoom: 18
+            }
+            return (<AppleMaps.View
+                style={styles.map}
+                cameraPosition={pos}>
+            </AppleMaps.View>)
+        }
+        else {
+            console.log("Map only rendered on iOS or android.");
+            return null;
+        }
+    }
+
     return (
         <KeyboardAvoidingView
             style={[
@@ -274,10 +355,36 @@ export default function IncidentDetail() {
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
             >
-                <Text style={[styles.title, { color: theme.colors.text }]}>
-                    Incident Details
-                </Text>
+                <View style={styles.titleRow}>
+                    <Text style={[styles.title, { color: theme.colors.text }]}>
+                        Incident Details
+                    </Text>
 
+                    <TouchableOpacity
+                        style={[
+                            styles.exportButton,
+                            {
+                                backgroundColor: theme.colors.primary,
+                                borderColor: theme.colors.primary,
+                            },
+                        ]}
+                        onPress={() => void handleExportIncident()}
+                        disabled={isExporting}
+                        activeOpacity={0.8}
+                        accessibilityLabel="Export incident PDF"
+                    >
+                        <Ionicons
+                            name="open-outline"
+                            size={17}
+                            color={theme.colors.primaryForeground}
+                        />
+                    </TouchableOpacity>
+                </View>
+
+                <Text style={[styles.title, { color: theme.colors.text }]}>
+                    Location
+                </Text>
+                {renderMap()}
                 <View
                     style={[
                         styles.photoContainer,
@@ -778,12 +885,27 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: "600",
     },
-    title: {
-        fontSize: 24,
-        fontWeight: "700",
+    titleRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
         paddingHorizontal: 16,
         paddingTop: 16,
         paddingBottom: 12,
+    },
+    title: {
+        fontSize: 24,
+        fontWeight: "700",
+        flexShrink: 1,
+    },
+    exportButton: {
+        width: 34,
+        height: 34,
+        borderWidth: 1,
+        borderRadius: 10,
+        alignItems: "center",
+        justifyContent: "center",
+        marginLeft: 8,
     },
     photoContainer: {
         position: "relative",
@@ -973,4 +1095,8 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: "800",
     },
+    map: {
+        height: "20%",
+        width: "100%",
+    }
 });

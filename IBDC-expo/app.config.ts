@@ -64,16 +64,20 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         ],
         "expo-asset",
         [
-            "expo-location", 
+            "expo-location",
             {
-                locationAlwaysAndWhenInUsePermission: "Allow IBDC to use your location.",
-                //androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
-                //iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
+                locationAlwaysAndWhenInUsePermission: "Allow IBDC to record incident locations during a ride, including when your screen is locked.",
+                locationWhenInUsePermission: "Allow IBDC to record incident locations during a ride.",
+                isIosBackgroundLocationEnabled: true,
+                isAndroidForegroundServiceEnabled: true,
+                androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
+                iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
             },
         ],
         "expo-sqlite",
         [
             "react-native-ble-plx",
+            { modes: ["central"] },
         ],
         "expo-web-browser",
         "expo-font",
@@ -88,6 +92,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
                 },
             },
         ],
+        "expo-maps",
     ],
 
     experiments: {
