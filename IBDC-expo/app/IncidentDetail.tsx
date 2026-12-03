@@ -78,7 +78,21 @@ export default function IncidentDetail() {
     const [vehicleModel, setVehicleModel] = useState("");
     const [vehicleColor, setVehicleColor] = useState("");
     const [vehicleYear, setVehicleYear] = useState("");
-    const [coordinates, setCoordinates] = useState({longitude: -111.9280, latitude: 33.4246});
+    const [coordinates, setCoordinates] = useState<Coordinates | undefined>(() => {
+        if (typeof(latitude) !== "string" || typeof(longitude) !== "string") {
+            return undefined;
+        }
+        else {
+            const lat = Number(latitude);
+            const long = Number(longitude);
+            const coords: Coordinates = {
+                latitude: lat,
+                longitude: long,
+            }
+            return coords;
+        }
+    });
+
 
     // Initialize the license plate from params until database data loads.
     const [licensePlateInput, setLicensePlateInput] = useState(
@@ -241,12 +255,6 @@ export default function IncidentDetail() {
         });
     }
 
-    // Format the incident coordinates for display
-    const coordinateText =
-        typeof latitude === "string" && typeof longitude === "string"
-            ? `${Number(latitude).toFixed(4)}, ${Number(longitude).toFixed(4)}`
-            : "Location unavailable";
-
     // Shared themed styling
     const sharedInputStyle = [
         styles.input,
@@ -287,10 +295,15 @@ export default function IncidentDetail() {
                     }
                 ])
         }
-
+        else {
+            console.error("can't change incident location with invalid latitude-longitude", coords);
+        }
     }
 
-    function renderMap (longitude = -111.9280, latitude = 33.4246) {
+    function renderMap ({latitude, longitude}: Coordinates) {
+        if (latitude === undefined || longitude === undefined) {
+            return null;
+        }
         if ((typeof(longitude) || typeof(latitude)) !== "number") {
             console.error("Coordinates are not of type number");
             return null;
@@ -359,11 +372,7 @@ export default function IncidentDetail() {
                     Incident Details
                 </Text>
 
-                <Text style={[styles.title, { color: theme.colors.text }]}>
-                    Location
-                </Text>
-
-                {renderMap()}
+                {coordinates?.latitude && coordinates?.longitude !== undefined ? renderMap(coordinates): null}
 
                 <View
                     style={[
@@ -437,22 +446,6 @@ export default function IncidentDetail() {
                         </Text>
                     </View>
 
-                    <View
-                        style={[
-                            styles.locationBadge,
-                            { backgroundColor: theme.colors.surface },
-                        ]}
-                    >
-                        <Text
-                            numberOfLines={1}
-                            style={[
-                                styles.locationText,
-                                { color: theme.colors.surfaceText },
-                            ]}
-                        >
-                            {coordinateText}
-                        </Text>
-                    </View>
                 </View>
 
                 {/* Injury selector. */}
