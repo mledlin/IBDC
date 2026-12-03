@@ -18,7 +18,7 @@ import {
     Switch,
     KeyboardAvoidingView,
     Platform,
-    Alert,
+    Alert, TextBase,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useTheme } from "@/context/ThemeContext";
@@ -286,17 +286,20 @@ export default function IncidentDetail() {
 
     const incidentLatitude =
         typeof latitude === "string" && latitude.trim()
-            ? Number(latitude)
+            ? Number(coordinates?.latitude)
             : Number.NaN;
+
     const incidentLongitude =
         typeof longitude === "string" && longitude.trim()
-            ? Number(longitude)
+            ? Number(coordinates?.longitude)
             : Number.NaN;
+
     const hasValidCoordinates =
         Number.isFinite(incidentLatitude) &&
         Number.isFinite(incidentLongitude) &&
         Math.abs(incidentLatitude) <= 90 &&
         Math.abs(incidentLongitude) <= 180;
+
     const coordinateText = hasValidCoordinates
         ? `${incidentLatitude.toFixed(4)}, ${incidentLongitude.toFixed(4)}`
         : "Location unavailable";
@@ -442,10 +445,6 @@ export default function IncidentDetail() {
                     </TouchableOpacity>
                 </View>
 
-                <Text style={[styles.title, { color: theme.colors.text }]}>
-                    Location
-                </Text>
-
                 <View
                     style={[
                         styles.photoContainer,
@@ -523,7 +522,8 @@ export default function IncidentDetail() {
                         </View>
                     </View>
                     <View style={styles.mapFrame}>
-                        {coordinates?.latitude !== undefined && coordinates?.longitude !== undefined ? renderMap(coordinates): null}
+                        {coordinates?.latitude !== undefined && coordinates?.longitude !== undefined ? renderMap(coordinates):(
+                            <Text> No location data. </Text>)}
                     </View>
                 </View>
 
