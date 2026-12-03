@@ -244,6 +244,26 @@ export class ImageIngestService {
         const coordinates = await pendingEvent.location;
         const incidentId = `incident-${eventId}-${Date.now()}`;
 
+        /**
+        await this.daoAccessor.createIncident(
+            "Proof of map functionality",
+            sessionId,
+            33.424564,
+            -111.928001,
+            "ABC",
+            null,
+            null,
+            null,
+            1,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "10:00PM PA Time")
+            */
+
         //Best image just gets set to the first image, will need to find a better way later.
         const firstImageIndex = Math.min(...pendingEvent.imagePaths.keys());
         const bestImageId = pendingEvent.imageCount ? `${incidentId}-image-${firstImageIndex}` : null;
