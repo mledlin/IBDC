@@ -7,6 +7,7 @@ import { ExpoConfig, ConfigContext } from 'expo/config';
  * the entire file rather than a processed version of it. Instead, use Constants.expoConfig to access the configuration.
  * This information is from -> https://docs.expo.dev/workflow/configuration/
  */
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
     ...config,
     owner: "mledlin",
