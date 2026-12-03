@@ -257,18 +257,32 @@ describe("ImageIngestService transfer recovery", () => {
         expect(sendAck).toHaveBeenCalledTimes(1);
     });
 
-    test("resumes a repeated event notification from its first missing image chunk", () => {
+    test("resumes a partial image transfer after reconnect and acknowledges it once", async () => {
         const harness = createHarness();
-        harness.emitEvent(makeEvent(2));
-        harness.emitImageInfo(makeImageInfo(0, 1));
-        harness.emitImageChunk(makeChunk(0, 1, true));
-        harness.emitImageInfo(makeImageInfo(1, 3));
-        harness.emitImageChunk(makeChunk(0, 3, false, 1));
-        harness.emitImageChunk(makeChunk(1, 3, false, 1));
+        const acknowledgementSent = createDeferred();
+        harness.sendEventTransferAck.mockImplementation(async () => {
+            acknowledgementSent.resolve();
+        });
 
-        harness.emitEvent(makeEvent(2));
+        harness.emitEvent(makeEvent(1));
+        harness.emitImageInfo(makeImageInfo(0, 3));
+        harness.emitImageChunk(makeChunk(0, 3));
+        harness.emitImageChunk(makeChunk(2, 3, true));
+        expect(harness.requestImageTransfer).toHaveBeenLastCalledWith(42, 0, 1);
 
-        expect(harness.requestImageTransfer).toHaveBeenLastCalledWith(42, 1, 2);
+        harness.imageIngestService.pauseTransfers();
+        harness.emitEvent(makeEvent(1));
+        expect(harness.requestImageTransfer).toHaveBeenLastCalledWith(42, 0, 1);
+
+        harness.emitImageChunk(makeChunk(1, 3));
+        harness.emitImageChunk(makeChunk(2, 3, true));
+        await acknowledgementSent.promise;
+        await Promise.resolve();
+
+        expect(harness.imageStorage.saveImage).toHaveBeenCalledTimes(1);
+        expect(harness.daoAccessor.createIncidentImage).toHaveBeenCalledTimes(1);
+        expect(harness.sendEventTransferAck).toHaveBeenCalledTimes(1);
+        expect(harness.imageIngestService.getPendingEventSize()).toBe(0);
     });
 
     test("pauses image retries on disconnect and clears resume throttling", async () => {
