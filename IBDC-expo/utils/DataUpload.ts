@@ -57,7 +57,6 @@ export async function uploadSession(
                 } as any,
             );
         }
-    
 
         body = formData;
     } else {

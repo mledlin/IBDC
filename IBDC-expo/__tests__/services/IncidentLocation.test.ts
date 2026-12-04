@@ -44,7 +44,8 @@ test("ingest captures coordinates on receipt and preserves them across disconnec
 
         event(1, 1999, 1);
         event(1, 1999, 1);
-        expect(comms.requestImageTransfer).toHaveBeenCalledTimes(1);
+        expect(comms.requestImageTransfer).toHaveBeenNthCalledWith(1, 1, 0, 0);
+        expect(comms.requestImageTransfer).toHaveBeenNthCalledWith(2, 1, 0, 0);
         event(2, 0, 0);
         event(3, 3000, 0);
 

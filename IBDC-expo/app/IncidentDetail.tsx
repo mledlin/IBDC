@@ -39,6 +39,7 @@ import {
     type InjurySelection,
     type SeverityOfPass,
 } from "@/domain/Incident";
+
 //Google maps temporarily removed (GoogleMaps) until meeting with sponsor about billing
 import { AppleMaps, CameraPosition } from 'expo-maps';
 
@@ -336,7 +337,7 @@ export default function IncidentDetail() {
             },
             zoom: 18,
         };
-        /* Temporarily Removing Google Maps Pending Google APIKey discussion with Sponsor 
+            /* Temporarily Removing Google Maps Pending Google APIKey discussion with Sponsor 
         OR alternative Android Map Implementation 
         if (Platform.OS === "android") {
             return (<GoogleMaps.View
@@ -345,7 +346,7 @@ export default function IncidentDetail() {
             >
             </GoogleMaps.View>)
         }
-            */
+              */
         if (Platform.OS === "ios") {
             return (<AppleMaps.View
                 style={styles.map}
