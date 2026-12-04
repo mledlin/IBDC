@@ -309,6 +309,8 @@ export default function IncidentDetail() {
     function renderMap() {
         //Android Can Be removed once map implementation is figured out.
         if (!hasValidCoordinates || Platform.OS === "web" || Platform.OS === "android") {
+        //Android Can Be removed once map implementation is figured out.
+        if (!hasValidCoordinates || Platform.OS === "web" || Platform.OS === "android") {
             return (
                 <View
                     style={[

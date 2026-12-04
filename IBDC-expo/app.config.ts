@@ -90,15 +90,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         "expo-image",
         "expo-sharing",
         "expo-status-bar",
+        "expo-maps",
         [
             "expo-build-properties",
             {
                 android: {
                     enableMinifyInReleaseBuilds: false,
-                },
-            },
-        ],
-        "expo-maps",
+                    enableShrinkResourcesInReleaseBuilds: false
+                }
+            }
+        ]
     ],
     experiments: {
         typedRoutes: true,
