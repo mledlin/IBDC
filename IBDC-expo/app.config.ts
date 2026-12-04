@@ -85,7 +85,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         "expo-image",
         "expo-sharing",
         "expo-status-bar",
-        "expo-maps"
+        "expo-maps",
+        [
+            "expo-build-properties",
+            {
+                android: {
+                    enableMinifyInReleaseBuilds: false,
+                    enableShrinkResourcesInReleaseBuilds: false
+                }
+            }
+        ]
     ],
 
     experiments: {

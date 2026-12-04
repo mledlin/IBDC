@@ -39,8 +39,8 @@ import {
     type InjurySelection,
     type SeverityOfPass,
 } from "@/domain/Incident";
-
-import { AppleMaps, GoogleMaps, CameraPosition } from 'expo-maps';
+//Google maps temporarily removed (GoogleMaps) until meeting with sponsor about billing
+import { AppleMaps, CameraPosition } from 'expo-maps';
 
 
 /**
@@ -306,7 +306,8 @@ export default function IncidentDetail() {
     ];
 
     function renderMap() {
-        if (!hasValidCoordinates || Platform.OS === "web") {
+        //Android Can Be removed once map implementation is figured out.
+        if (!hasValidCoordinates || Platform.OS === "web" || Platform.OS === "android") {
             return (
                 <View
                     style={[
@@ -322,7 +323,7 @@ export default function IncidentDetail() {
                     <Text style={{ color: theme.colors.textSecondary }}>
                         {!hasValidCoordinates
                             ? "Location data unavailable"
-                            : "Map preview unavailable on web"}
+                            : "Map preview unavailable"}
                     </Text>
                 </View>
             );
@@ -335,6 +336,8 @@ export default function IncidentDetail() {
             },
             zoom: 18,
         };
+        /* Temporarily Removing Google Maps Pending Google APIKey discussion with Sponsor 
+        OR alternative Android Map Implementation 
         if (Platform.OS === "android") {
             return (<GoogleMaps.View
                 style={styles.map}
@@ -342,7 +345,8 @@ export default function IncidentDetail() {
             >
             </GoogleMaps.View>)
         }
-        else if (Platform.OS === "ios") {
+            */
+        if (Platform.OS === "ios") {
             return (<AppleMaps.View
                 style={styles.map}
                 cameraPosition={pos}
