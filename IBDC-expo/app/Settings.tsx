@@ -31,12 +31,16 @@ import {
     StyleSheet,
     Switch,
     TouchableOpacity,
-    Alert, ScrollView,
+    Alert, ScrollView, TextInput, Platform,
 } from "react-native";
+import useUserUploadPermissions from "@/hooks/useUserUploadPermissions";
 import {DefaultServerUploadAdapter} from "@/utils/ServerUploadAdapter";
 import {uploadSession} from "@/utils/DataUpload";
+import {TCP_CONFIG} from "@/utils/ServerConfig";
+import {uploadIncidentById} from "@/utils/TcpIncidentUpload";
 import {useTheme} from "@/context/ThemeContext";
 import {useDevice} from "@/context/DeviceContext"
+import {useRouter} from "expo-router";
 import ThemePicker from "@/components/ui/ThemePicker";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 
@@ -48,17 +52,30 @@ import {useSafeAreaInsets} from "react-native-safe-area-context";
  * mock sessions and incidents to the local database.
  *
  * @returns The settings screen UI.
+ *
  */
+
 export default function SettingsPage() {
     const {theme} = useTheme();
+    const router = useRouter();
     const {deviceMode, setDeviceMode, desiredImagesPerEvent, setImagesPerEvent} = useDevice();
     const [isClearingTestData, setIsClearingTestData] = useState(false);
     const [isSwitchingDevice, setIsSwitchingDevice] = useState(false);
     const [isGeneratingMockData, setIsGeneratingMockData] = useState(false);
+    const [isUploadingSession, setIsUploadingSession] = useState(false);
+    const [isUploadingIncident, setIsUploadingIncident] = useState(false);
+    const [serverUserId, setServerUserId] = useState("");
+    const [deviceEventId, setDeviceEventId] = useState("");
+    const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
+    const [uploadIncidentChoices, setUploadIncidentChoices] = useState<{id: string; sessionId: string}[]>([]);
+    const [showIncidentChoices, setShowIncidentChoices] = useState(false);
     const [mockProgress, setMockProgress] = useState("");
     const mockGenerationInProgress = useRef(false);
     const [isUpdatingImagesPerEvent, setIsUpdatingImagesPerEvent,] = useState(false);
     const insets = useSafeAreaInsets();
+    const {permission, isLoading, updatePermission} = useUserUploadPermissions();
+
+
     /**
      * Available age thresholds for bulk deleting older stored data.
      */
@@ -264,29 +281,101 @@ export default function SettingsPage() {
         }
     };
     /**
-     * Test for locally prepared session for server upload
+     * Lists saved incidents so a test upload can use a deliberate selection.
      */
-    const handleTestServerUpload = async () => {
+    const handleChooseIncident = async () => {
         try {
             const sessions = await getSessionHistoryData();
+            const choices = sessions.flatMap(session =>
+                (session.incidents ?? []).map((incident: {id: string}) => ({
+                    id: incident.id,
+                    sessionId: session.id,
+                }))
+            );
+            setUploadIncidentChoices(choices);
+            setShowIncidentChoices(true);
+            if (choices.length === 0) {
+                Alert.alert("No Incidents", "Create or record an incident first.");
+            }
+        } catch (error) {
+            Alert.alert("Load Failed", error instanceof Error ? error.message : String(error));
+        }
+    };
 
-            if(sessions.length === 0){
+    /**
+     * Sends one selected incident using the server's Protobuf protocol.
+     * The device event ID must come from the physical device in production.
+     */
+    const handleUploadIncident = async () => {
+        if (isUploadingIncident) return;
+        if (!selectedIncidentId) {
+            Alert.alert("Select Incident", "Choose an incident to upload.");
+            return;
+        }
+        if (!serverUserId.trim()) {
+            Alert.alert("User ID Required", "Enter a valid server user ID.");
+            return;
+        }
+        const eventId = Number(deviceEventId.trim());
+        if (!/^\d+$/.test(deviceEventId.trim()) || !Number.isSafeInteger(eventId) || eventId > 0xffffffff) {
+            Alert.alert("Invalid Event ID", "Enter the numeric event ID supplied by the IBDC device (uint32).");
+            return;
+        }
+
+        setIsUploadingIncident(true);
+        try {
+            const result = await uploadIncidentById(selectedIncidentId, {
+                userId: serverUserId,
+                deviceEventId: eventId,
+            });
+            Alert.alert(
+                "Incident Uploaded",
+                `Local incident: ${result.localIncidentId}\nServer incident: ${result.serverIncidentId}\n${result.message}`
+            );
+        } catch (error) {
+            console.error("TCP incident upload failed:", error);
+            Alert.alert("Upload Failed", error instanceof Error ? error.message : String(error));
+        } finally {
+            setIsUploadingIncident(false);
+        }
+    };
+
+    const handleTestServerUpload = async () => {
+        if (isUploadingSession) return;
+        if (isLoading) {
+            Alert.alert("Please Wait", "Upload permission is still loading.");
+            return;
+        }
+        if (!permission.permission) {
+            Alert.alert("Upload Permission Required", "Enable upload permission before uploading a session.");
+            return;
+        }
+
+        setIsUploadingSession(true);
+        try {
+            const sessions = await getSessionHistoryData();
+            if (sessions.length === 0) {
                 Alert.alert("No Sessions", "No sessions available to upload.");
                 return;
             }
-            const session = sessions[0];   
-           const result = await uploadSession(session, {
-                endpoint: "http://10.0.2.2:3000/upload",
-           });
-           
-           console.log("Server Upload Result:", result);
+
+            const endpoint = Platform.OS === "android"
+                ? "http://10.0.2.2:3000/upload"
+                : "http://localhost:3000/upload";
+            const result = await uploadSession(sessions[0], {
+                endpoint,
+                adapter: new DefaultServerUploadAdapter(),
+            });
+
             Alert.alert("Upload Successful", `Session ${result.sessionId} uploaded successfully.`);
-        }
-        catch (error) {
+        } catch (error) {
             console.error("Server upload failed:", error);
-            Alert.alert("Upload Failed", "Session could not be prepared");
+            Alert.alert("Upload Failed", error instanceof Error ? error.message : String(error));
+        } finally {
+            setIsUploadingSession(false);
         }
     };
+
     const handleClearTestRideData = () => {
         Alert.alert("Clear Test Ride Data?",
             "This will permenetly delete every ride session, incident, and saved incident photo. App settings and paired decices will not be chnaged.",
@@ -320,6 +409,38 @@ export default function SettingsPage() {
             ]
         );
     };
+
+    function renderPermissionsToggle () {
+        return permission === undefined ? null:(
+            <View style={[
+                styles.retentionSection,
+                {
+                    backgroundColor: theme.colors.background,
+                    borderColor: theme.colors.border,
+                    borderRadius: theme.radii.md,
+                },
+            ]}>
+                <View style={styles.settingsToggle}>
+            <Switch
+                style={{flexDirection: 'row'}}
+                value = {permission.permission}
+                thumbColor={theme.colors.primary}
+            onValueChange={async () => {
+                await updatePermission();
+                //console.log("Current permission after update: ", permission.permission + "\n");
+            }}>
+            </Switch>
+                <Text style={[styles.settingLabel, {color: theme.colors.text}]}>
+                    Upload Permission: {permission.permission.toString().toUpperCase()}
+                </Text>
+                </View>
+                <Text style={{color: theme.colors.textSecondary, marginBottom: 16}}>
+                    Permits incident information uploads to the a data analytic server.
+                </Text>
+
+        </View>
+        )
+    }
 
     return (
         <View
@@ -396,6 +517,41 @@ export default function SettingsPage() {
                 <Text style={[styles.sectionLabel, {color: theme.colors.text}]}>APPEARANCE</Text>
                 <ThemePicker/>
 
+                <Text style={[styles.sectionLabel, {color: theme.colors.text}]}>
+                    GETTING STARTED
+                </Text>
+                <View style={[
+                    styles.retentionSection,
+                    {
+                        backgroundColor: theme.colors.background,
+                        borderColor: theme.colors.border,
+                        borderRadius: theme.radii.md,
+                    },
+                ]}>
+                    <Text style={[styles.retentionLabel, {color: theme.colors.text}]}>
+                        App Tutorial
+                    </Text>
+                    <Text style={[styles.settingDescription, {color: theme.colors.textSecondary}]}>
+                        Review how to connect, find incidents, and export reports.
+                    </Text>
+                    <TouchableOpacity
+                        style={[
+                            styles.addMockButton,
+                            {
+                                backgroundColor: theme.colors.primary,
+                                borderRadius: theme.radii.md,
+                            },
+                        ]}
+                        onPress={() => router.push("/Tutorial")}
+                    >
+                        <Text style={[
+                            styles.actionButtonText,
+                            {color: theme.colors.primaryForeground},
+                        ]}>
+                            Replay Tutorial
+                        </Text>
+                    </TouchableOpacity>
+                </View>
 
                 <View style={[
                     styles.retentionSection,
@@ -505,7 +661,7 @@ export default function SettingsPage() {
                         </Text>
                     </TouchableOpacity>
                 </View>
-
+                {renderPermissionsToggle()}
 
                 <View style={[
                     styles.debugSection,
@@ -548,30 +704,93 @@ export default function SettingsPage() {
                                 }}
                                 thumbColor={theme.colors.primary}
                             />
-                            <Text
-                                style={[styles.settingLabel, {color: theme.colors.text}]}>{deviceMode === 'real' ? 'Real IBDC device' : 'Simulated IBDC device'}</Text>
+                            <Text style={[styles.settingLabel, {color: theme.colors.text}]}>
+                                {deviceMode === 'real' ? 'Real IBDC device' : 'Simulated IBDC device'}</Text>
                         </View>
                         <Text style={{color: theme.colors.textSecondary, marginBottom: 16}}>
                             Switching disconnects the current device. Scan again on Pair Device.
                         </Text>
                     </View>
+                    <Text style={[styles.sectionLabel, {color: theme.colors.text}]}>
+                        SESSION UPLOAD (HTTP TEST)
+                    </Text>
+                    <Text style={[styles.settingDescription, {color: theme.colors.textSecondary}]}>
+                        Uploads the most recent session and its selected incident images to the local test server.
+                    </Text>
                     <TouchableOpacity
-                    style={[
-                        styles.addMockButton,
-                        {backgroundColor: theme.colors.primary,
+                        style={[styles.addMockButton, {
+                            backgroundColor: theme.colors.primary,
                             borderRadius: theme.radii.md,
-                        },
-                    ]}
-                    onPress={handleTestServerUpload}
+                            opacity: isUploadingSession || isLoading || !permission.permission ? 0.6 : 1,
+                        }]}
+                        onPress={() => void handleTestServerUpload()}
+                        disabled={isUploadingSession || isLoading || !permission.permission}
                     >
-                        <Text
-                        style = {[
-                            styles.actionButtonText,
-                            {color: theme.colors.primaryForeground},
-                        ]}
+                        <Text style={[styles.actionButtonText, {color: theme.colors.primaryForeground}]}>
+                            {isUploadingSession ? "Uploading Session..." : "Test Server Upload"}
+                        </Text>
+                    </TouchableOpacity>
+                    <Text style={[styles.settingDescription, {color: theme.colors.textSecondary}]}>
+                        TCP Server: {TCP_CONFIG.host}:{TCP_CONFIG.port}
+                    </Text>
+                    <Text style={[styles.sectionLabel, {color: theme.colors.text}]}>TCP INCIDENT UPLOAD (TEST)</Text>
+                    <Text style={[styles.settingDescription, {color: theme.colors.textSecondary}]}>
+                        Use a valid server user ID and the numeric device event ID. Do not reuse a previously uploaded event ID.
+                    </Text>
+                    <TextInput
+                        style={[styles.uploadInput, {color: theme.colors.text, borderColor: theme.colors.border}]}
+                        placeholder="Server user ID"
+                        placeholderTextColor={theme.colors.textSecondary}
+                        value={serverUserId}
+                        onChangeText={setServerUserId}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                    />
+                    <TextInput
+                        style={[styles.uploadInput, {color: theme.colors.text, borderColor: theme.colors.border}]}
+                        placeholder="Device event ID (numeric)"
+                        placeholderTextColor={theme.colors.textSecondary}
+                        value={deviceEventId}
+                        onChangeText={setDeviceEventId}
+                        keyboardType="number-pad"
+                    />
+                    <TouchableOpacity
+                        style={[styles.addMockButton, {backgroundColor: theme.colors.primary, borderRadius: theme.radii.md}]}
+                        onPress={() => void handleChooseIncident()}
+                        disabled={isUploadingIncident}
+                    >
+                        <Text style={[styles.actionButtonText, {color: theme.colors.primaryForeground}]}>Choose Incident</Text>
+                    </TouchableOpacity>
+                    {showIncidentChoices && uploadIncidentChoices.map(incident => (
+                        <TouchableOpacity
+                            key={incident.id}
+                            style={{paddingVertical: 8}}
+                            onPress={() => {
+                                setSelectedIncidentId(incident.id);
+                                setShowIncidentChoices(false);
+                            }}
                         >
-                            Test Server Upload </Text>
-                            </TouchableOpacity>
+                            <Text style={{color: theme.colors.text}}>
+                                {incident.id} (session {incident.sessionId})
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
+                    <Text style={[styles.settingDescription, {color: theme.colors.textSecondary}]}>
+                        Selected: {selectedIncidentId ?? "None"}
+                    </Text>
+                    <TouchableOpacity
+                        style={[styles.addMockButton, {
+                            backgroundColor: theme.colors.primary,
+                            borderRadius: theme.radii.md,
+                            opacity: isUploadingIncident ? 0.6 : 1,
+                        }]}
+                        onPress={() => void handleUploadIncident()}
+                        disabled={isUploadingIncident}
+                    >
+                        <Text style={[styles.actionButtonText, {color: theme.colors.primaryForeground}]}>
+                            {isUploadingIncident ? "Uploading Incident..." : "Upload Selected Incident (TCP)"}
+                        </Text>
+                    </TouchableOpacity>
                     <TouchableOpacity
                         style={[
                             styles.addMockButton,
@@ -643,13 +862,20 @@ export default function SettingsPage() {
                         </Text>
                     </TouchableOpacity>
                 </View>
-
             </ScrollView>
         </View>
     );
 }
 
 const styles = StyleSheet.create({
+    uploadInput: {
+        borderWidth: 1,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+        marginTop: 12,
+        fontSize: 16,
+    },
     scrollContent: {
         flexGrow: 1,
         paddingTop: 16,

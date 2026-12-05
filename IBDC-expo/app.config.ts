@@ -1,4 +1,6 @@
+
 import { ExpoConfig, ConfigContext } from 'expo/config';
+
 /**
  * Use this command to view what config information will be available to end users -> npx expo config --type public
  * You should also avoid importing app.json or app.config.js directly in your JavaScript code, because this will import
@@ -7,12 +9,12 @@ import { ExpoConfig, ConfigContext } from 'expo/config';
  */
 export default ({ config }: ConfigContext): ExpoConfig => ({
     ...config,
-    owner: "paqattacks-team",
+    owner: "mledlin",
     extra: {
         ...config.extra,
         eas: {
             ...config.extra?.eas,
-            projectId: "ef9497ce-9ce8-4d26-9ad6-89a8872ab1cd",
+            projectId: "eec80285-5a92-4669-81c6-9859b568f679",
         },
     },
     name: "IBDC-expo",
@@ -29,6 +31,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
 
     android: {
+        config: {
+            googleMaps: {
+                apiKey: process.env.GOOGLE_MAPS_API_KEY,
+            },
+        },
         adaptiveIcon: {
             backgroundColor: "#E6F4FE",
             foregroundImage: "./assets/images/android-icon-foreground.png",
@@ -61,28 +68,39 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
                     backgroundColor: "#000000",
                 },
             },
-
         ],
         "expo-asset",
         [
-            "expo-location", // This has to do with the expo-location library and it's required permissions
+            "expo-location",
             {
-                locationAlwaysAndWhenInUsePermission: "Allow IBDC to use your location.",
+                locationAlwaysAndWhenInUsePermission: "Allow IBDC to record incident locations during a ride, including when your screen is locked.",
+                locationWhenInUsePermission: "Allow IBDC to record incident locations during a ride.",
+                isIosBackgroundLocationEnabled: true,
+                isAndroidForegroundServiceEnabled: true,
                 androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
-                iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY
             },
         ],
-        "expo-sqlite", 
+        "expo-sqlite",
         [
             "react-native-ble-plx",
+            { modes: ["central"] },
         ],
         "expo-web-browser",
         "expo-font",
         "expo-image",
         "expo-sharing",
-        "expo-status-bar"
+        "expo-status-bar",
+        "expo-maps",
+        [
+            "expo-build-properties",
+            {
+                android: {
+                    enableMinifyInReleaseBuilds: false,
+                    enableShrinkResourcesInReleaseBuilds: false
+                }
+            }
+        ]
     ],
-
     experiments: {
         typedRoutes: true,
         reactCompiler: true,

@@ -1,7 +1,7 @@
 import { ProtobufService } from "@/protobuf/ProtobufService";
 import {MockBleAdapter} from "@/ble/MockBleAdapter";
 import { BleDeviceInfo } from "./BleAdapter";
-import {LoadImageData, SimulatedIBDCImageLoader} from "./SimulatedIBDCImageLoader";
+import {LoadImageData} from "./SimulatedIBDCImageLoader";
 import type {DeviceSettings} from "@/services/IBDCCommunicationService";
 
 /** Maximum bytes in each simulated image chunk; kept small to exercise multi-chunk transfers. */
@@ -33,7 +33,7 @@ interface EventOverrides {
 interface SimulatedPendingEvent {
     eventId: number, 
     distanceCm: number, 
-    timeOffsetMs: number, 
+    detectedAt: number,
     imageCount: number, 
 
     imageFormat: 
@@ -180,7 +180,7 @@ export class SimulatedIBDC {
         const event: SimulatedPendingEvent = {
             eventId, 
             distanceCm, 
-            timeOffsetMs, 
+            detectedAt: Date.now() - timeOffsetMs,
             imageCount, 
             imageFormat, 
             images,
@@ -192,8 +192,8 @@ export class SimulatedIBDC {
 
     /** Sends an event notification for a pending event to the connected app. */
     private sendEventNotification(event: SimulatedPendingEvent): void{
-        console.log(`SimulatedIBDC: sending EventNotification for evetn ${event.eventId}`);
-        this.adapter.simulateIncomingData("eventNotification", {eventId: event.eventId, distanceCm: event.distanceCm, timeOffsetMs: event.timeOffsetMs, imageCount: event.imageCount, imageFormat: event.imageFormat, });
+        console.log(`SimulatedIBDC: sending EventNotification for event ${event.eventId}`);
+        this.adapter.simulateIncomingData("eventNotification", {eventId: event.eventId, distanceCm: event.distanceCm, timeOffsetMs: Math.min(0xffffffff, Math.max(0, Date.now() - event.detectedAt)), imageCount: event.imageCount, imageFormat: event.imageFormat, });
     }
     /**
      * Decodes app-to-device messages and dispatches each supported request.
@@ -224,7 +224,7 @@ export class SimulatedIBDC {
             }
             case "eventTransferAck": {
                 const ack = decoded.eventTransferAck as { eventId: number };
-                console.log(`SimulatedIBDC: EventTransferAck recieved for event ${ack.eventId}`);
+                console.log(`SimulatedIBDC: EventTransferAck received for event ${ack.eventId}`);
                 if(!this.pendingEvents.has(ack.eventId)){console.warn(`SimulatedIBDC: ACK received for unknown event ${ack.eventId}`); break;}
                 this.pendingEvents.delete(ack.eventId);
                 this.updatePendingEventCount();

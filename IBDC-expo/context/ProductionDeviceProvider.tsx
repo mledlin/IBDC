@@ -8,7 +8,7 @@ import { ImageIngestService } from "@/services/ImageIngestService";
 import { ExpoImageStorage } from "@/services/ExpoImageStorage";
 import { DAOAdapter } from "@/services/DAOAdapter";
 import { SimulatedIBDCImageLoader } from "@/ble/SimulatedIBDCImageLoader"
-import { SessionManager } from '@/hooks/SessionManager';
+import { expoLocationSource } from "@/services/ExpoLocationSource";
 
 /**
  * This file is responsible for constructing the components used in the production build. This class also provides the
@@ -16,7 +16,7 @@ import { SessionManager } from '@/hooks/SessionManager';
  */
 
 //!!real adapter will be used in production, mock adapter is for testing and development
-// kept as concrete MockBleRefrence because SimulatedIBDC needs simulateIncomming(),
+// kept as a concrete MockBleReference because SimulatedIBDC needs simulateIncoming(),
 // which isn't a part of the BleAdapter interface or the real implementation.
 const mockBLEAdapter = new MockBleAdapter();
 const bleAdapter: BleAdapter = mockBLEAdapter;
@@ -29,9 +29,8 @@ const communicationService: IBDCCommunicationService = new IBDCCommunicationServ
 const imageStorage = new ExpoImageStorage();
 const imageLoader = new SimulatedIBDCImageLoader();
 const DAOAccess = new DAOAdapter();
-new SessionManager(DAOAccess)
 
-const imageIngestService: ImageIngestService = new ImageIngestService(communicationService, imageStorage, DAOAccess);
+const imageIngestService: ImageIngestService = new ImageIngestService(communicationService, imageStorage, DAOAccess, expoLocationSource);
 
 const simulatedDevice = new SimulatedIBDC(mockBLEAdapter, imageLoader);
 

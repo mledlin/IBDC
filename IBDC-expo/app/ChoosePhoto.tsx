@@ -9,7 +9,7 @@
 import {router, useLocalSearchParams} from "expo-router";
 import {useEffect, useState} from "react";
 import {getIncidentImagesByIncidentId, getMockImageSource, createIncidentImage} from "@/database/ImageDao";
-import {updateIncidentBestImage} from "@/database/IncidentDao";
+import {updateIncidentBestImage, getIncidentById} from "@/database/IncidentDao";
 import {Text, View, StyleSheet, FlatList, TouchableOpacity, Image, Dimensions, ImageSourcePropType, Alert} from "react-native";
 import {useTheme} from "@/context/ThemeContext";
 import {Ionicons} from "@expo/vector-icons";
@@ -110,63 +110,82 @@ export default function ChoosePhoto() {
     /** 
     * Open photo library and save selection to incident.
     */
-    async function handleChooseFromGallery(){
-      if (typeof incident_id !== "string"){
-        return;
-      }
-    
-      try {
-        const result = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ["images"],
-          allowsEditing: false,
-          quality: 1,
-        });
-    
-        if (result.canceled || !result.assets.length){
-          return;
+    async function handleChooseFromGallery() {
+        if (typeof incident_id !== "string") {
+            return;
         }
-        const selectedImage = result.assets[0];
-        const imageId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    
-        const imageDirectory = new Directory(
-          Paths.document, 
-          "incident_images"
-        );
-    
-        imageDirectory.create({
-          intermediates: true,
-          idempotent: true, 
-        });
-        const sourceFile = new File(selectedImage.uri);
-    
-        const extension =
-          selectedImage.mimeType === "image/png" ? "png" :
-          selectedImage.mimeType === "image/heic" ? "heic" :
-          selectedImage.mimeType === "image/heif" ? "heif" :
-          selectedImage.mimeType === "image/webp" ? "webp" :
-          "jpg";
-        
-          const destinationFile = new File(
-            imageDirectory, 
-           `${imageId}.${extension}`
-          );
-          sourceFile.copy(destinationFile);
-    
-          await createIncidentImage(
-            imageId,
-            incident_id,
-            destinationFile.uri,
-            null,
-            "gallery"
-          );
-    
-          await updateIncidentBestImage(incident_id, imageId);
-          console.log("Gallery Image Saved To: ", destinationFile.uri);
-          router.back();
-      } catch (error) {
-        console.error("Failed to select image: ", error);
-        Alert.alert("Image Selection Failed", "Unable To Save Image");
-      }
+
+        let imageId: string | null = null;
+        let destinationUri: string | null = null;
+
+        try {
+            const result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ["images"],
+                allowsEditing: false,
+                quality: 1,
+            });
+
+            if (result.canceled || !result.assets.length) {
+                return;
+            }
+
+            const selectedImage = result.assets[0];
+            imageId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+            const imageDirectory = new Directory(Paths.document, "incident_images");
+            imageDirectory.create({
+                intermediates: true,
+                idempotent: true,
+            });
+
+            const extension =
+                selectedImage.mimeType === "image/png" ? "png" :
+                selectedImage.mimeType === "image/heic" ? "heic" :
+                selectedImage.mimeType === "image/heif" ? "heif" :
+                selectedImage.mimeType === "image/webp" ? "webp" :
+                "jpg";
+
+            const sourceFile = new File(selectedImage.uri);
+            const destinationFile = new File(imageDirectory, `${imageId}.${extension}`);
+            sourceFile.copy(destinationFile);
+            destinationUri = destinationFile.uri;
+
+            await createIncidentImage(
+                imageId,
+                incident_id,
+                destinationUri,
+                null,
+                "gallery"
+            );
+
+            await updateIncidentBestImage(incident_id, imageId);
+        } catch (error) {
+            console.error("Gallery image selection/save error:", error);
+
+            // An SQLite update can report an error after committing. Check
+            // the persisted best-image ID before telling the user it failed.
+            if (imageId !== null) {
+                try {
+                    const incident = await getIncidentById(incident_id) as
+                        {best_image_id?: string | null} | null;
+                    if (incident?.best_image_id === imageId) {
+                        console.log("Gallery image was saved despite an update error:", destinationUri);
+                        router.back();
+                        return;
+                    }
+                } catch (verificationError) {
+                    console.error("Could not verify saved gallery image:", verificationError);
+                }
+            }
+
+            Alert.alert("Image Selection Failed", "Unable To Save Image");
+            return;
+        }
+
+        console.log("Gallery Image Saved To:", destinationUri);
+        // Navigation is not part of the save operation. A routing error
+        // should not be presented as a failed database write.
+        router.back();
     }
 
     return (

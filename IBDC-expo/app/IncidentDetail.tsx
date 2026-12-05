@@ -18,10 +18,12 @@ import {
     Switch,
     KeyboardAvoidingView,
     Platform,
+    Alert,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useTheme } from "@/context/ThemeContext";
 import { Ionicons } from "@expo/vector-icons";
+import { exportIncidentToPdf } from "@/utils/SessionExport";
 import {
     deleteIncident,
     getIncidentById,
@@ -37,6 +39,10 @@ import {
     type InjurySelection,
     type SeverityOfPass,
 } from "@/domain/Incident";
+
+//Google maps temporarily removed (GoogleMaps) until meeting with sponsor about billing
+import { AppleMaps, CameraPosition } from 'expo-maps';
+
 
 /**
  * Values shown in the injury and severity-of-pass selectors.
@@ -82,6 +88,34 @@ export default function IncidentDetail() {
 
     // Null means the placeholder should be displayed.
     const [thumbnailSource, setThumbnailSource] = useState<any>(null);
+    const [isExporting, setIsExporting] = useState(false);
+
+    /**
+     * Exports the selected incident as a PDF.
+     */
+    async function handleExportIncident() {
+        if (typeof id !== "string" || isExporting) {
+            return;
+        }
+
+        setIsExporting(true);
+
+        try {
+            const incident = await getIncidentById(id);
+
+            if (!incident) {
+                Alert.alert("Export Failed", "Incident not found.");
+                return;
+            }
+
+            await exportIncidentToPdf(incident);
+        } catch (error) {
+            console.error("Failed to export incident", error);
+            Alert.alert("Export Failed", "Could not export incident PDF.");
+        } finally {
+            setIsExporting(false);
+        }
+    }
 
     /**
      * Deletes the current incident and returns to the previous screen.
@@ -236,11 +270,22 @@ export default function IncidentDetail() {
         });
     }
 
-    // Format the incident coordinates for display
-    const coordinateText =
-        typeof latitude === "string" && typeof longitude === "string"
-            ? `${Number(latitude).toFixed(4)}, ${Number(longitude).toFixed(4)}`
-            : "Location unavailable";
+    const incidentLatitude =
+        typeof latitude === "string" && latitude.trim()
+            ? Number(latitude)
+            : Number.NaN;
+    const incidentLongitude =
+        typeof longitude === "string" && longitude.trim()
+            ? Number(longitude)
+            : Number.NaN;
+    const hasValidCoordinates =
+        Number.isFinite(incidentLatitude) &&
+        Number.isFinite(incidentLongitude) &&
+        Math.abs(incidentLatitude) <= 90 &&
+        Math.abs(incidentLongitude) <= 180;
+    const coordinateText = hasValidCoordinates
+        ? `${incidentLatitude.toFixed(4)}, ${incidentLongitude.toFixed(4)}`
+        : "Location unavailable";
 
     // Shared themed styling
     const sharedInputStyle = [
@@ -261,6 +306,57 @@ export default function IncidentDetail() {
         },
     ];
 
+    function renderMap() {
+        //Android Can Be removed once map implementation is figured out.
+        if (!hasValidCoordinates || Platform.OS === "web" || Platform.OS === "android") {
+            return (
+                <View
+                    style={[
+                        styles.mapPlaceholder,
+                        { backgroundColor: theme.colors.background },
+                    ]}
+                >
+                    <Ionicons
+                        name="map-outline"
+                        size={30}
+                        color={theme.colors.textSecondary}
+                    />
+                    <Text style={{ color: theme.colors.textSecondary }}>
+                        {!hasValidCoordinates
+                            ? "Location data unavailable"
+                            : "Map preview unavailable"}
+                    </Text>
+                </View>
+            );
+        }
+
+        const pos: CameraPosition = {
+            coordinates: {
+                longitude: incidentLongitude,
+                latitude: incidentLatitude,
+            },
+            zoom: 18,
+        };
+            /* Temporarily Removing Google Maps Pending Google APIKey discussion with Sponsor 
+        OR alternative Android Map Implementation 
+        if (Platform.OS === "android") {
+            return (<GoogleMaps.View
+                style={styles.map}
+                cameraPosition={pos}
+            >
+            </GoogleMaps.View>)
+        }
+              */
+        if (Platform.OS === "ios") {
+            return (<AppleMaps.View
+                style={styles.map}
+                cameraPosition={pos}
+            >
+            </AppleMaps.View>)
+        }
+        return null;
+    }
+
     return (
         <KeyboardAvoidingView
             style={[
@@ -270,13 +366,37 @@ export default function IncidentDetail() {
             behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
             <ScrollView
+                style={styles.scrollView}
                 contentContainerStyle={styles.container}
                 keyboardShouldPersistTaps="handled"
+                keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
                 showsVerticalScrollIndicator={false}
             >
-                <Text style={[styles.title, { color: theme.colors.text }]}>
-                    Incident Details
-                </Text>
+                <View style={styles.titleRow}>
+                    <Text style={[styles.title, { color: theme.colors.text }]}>
+                        Incident Details
+                    </Text>
+
+                    <TouchableOpacity
+                        style={[
+                            styles.exportButton,
+                            {
+                                backgroundColor: theme.colors.primary,
+                                borderColor: theme.colors.primary,
+                            },
+                        ]}
+                        onPress={() => void handleExportIncident()}
+                        disabled={isExporting}
+                        activeOpacity={0.8}
+                        accessibilityLabel="Export incident PDF"
+                    >
+                        <Ionicons
+                            name="open-outline"
+                            size={17}
+                            color={theme.colors.primaryForeground}
+                        />
+                    </TouchableOpacity>
+                </View>
 
                 <View
                     style={[
@@ -326,6 +446,35 @@ export default function IncidentDetail() {
                             Change Photo
                         </Text>
                     </TouchableOpacity>
+                </View>
+
+                <View
+                    style={[
+                        styles.locationCard,
+                        {
+                            borderColor: theme.colors.border,
+                            backgroundColor: theme.colors.surface,
+                        },
+                    ]}
+                >
+                    <View style={styles.locationHeader}>
+                        <View style={styles.locationTitleRow}>
+                            <Ionicons
+                                name="location-outline"
+                                size={18}
+                                color={theme.colors.primary}
+                            />
+                            <Text
+                                style={[
+                                    styles.locationTitle,
+                                    { color: theme.colors.surfaceText },
+                                ]}
+                            >
+                                Location
+                            </Text>
+                        </View>
+                    </View>
+                    <View style={styles.mapFrame}>{renderMap()}</View>
                 </View>
 
                 {/* Incident capture time and location */}
@@ -764,9 +913,12 @@ const styles = StyleSheet.create({
     screen: {
         flex: 1,
     },
+    scrollView: {
+        flex: 1,
+    },
     container: {
         flexGrow: 1,
-        paddingBottom: 28,
+        paddingBottom: 48,
     },
     thumbnailPlaceholer: {
         width: "100%",
@@ -778,18 +930,66 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: "600",
     },
-    title: {
-        fontSize: 24,
-        fontWeight: "700",
+    titleRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
         paddingHorizontal: 16,
         paddingTop: 16,
         paddingBottom: 12,
+    },
+    title: {
+        fontSize: 24,
+        fontWeight: "700",
+        flexShrink: 1,
+    },
+    exportButton: {
+        width: 34,
+        height: 34,
+        borderWidth: 1,
+        borderRadius: 10,
+        alignItems: "center",
+        justifyContent: "center",
+        marginLeft: 8,
     },
     photoContainer: {
         position: "relative",
         width: "100%",
         aspectRatio: 1.65,
         overflow: "hidden",
+    },
+    locationCard: {
+        borderWidth: 1,
+        borderRadius: 18,
+        padding: 12,
+        marginHorizontal: 12,
+        marginTop: 16,
+        marginBottom: 4,
+    },
+    locationHeader: {
+        marginBottom: 12,
+    },
+    locationTitleRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 7,
+        marginBottom: 4,
+    },
+    locationTitle: {
+        fontSize: 15,
+        fontWeight: "700",
+    },
+    mapFrame: {
+        height: 220,
+        width: "100%",
+        borderRadius: 12,
+        overflow: "hidden",
+    },
+    mapPlaceholder: {
+        flex: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
     },
     thumbnail: {
         width: "100%",
@@ -973,4 +1173,8 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: "800",
     },
+    map: {
+        height: "100%",
+        width: "100%",
+    }
 });
